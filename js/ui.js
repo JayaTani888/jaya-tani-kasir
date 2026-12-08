@@ -321,6 +321,16 @@ export const YA_TIDAK = [
   { value: false, label: 'Tidak' },
 ];
 
+/** Ukuran tampilan per HP: 'normal' | 'besar' | 'sangat' (disimpan di perangkat ini). */
+export function getZoom() {
+  try { return localStorage.getItem('jt-zoom') || 'normal'; } catch { return 'normal'; }
+}
+export function applyZoom(v) {
+  const z = ['besar', 'sangat'].includes(v) ? v : 'normal';
+  document.documentElement.dataset.zoom = z;
+  try { localStorage.setItem('jt-zoom', z); } catch { /* abaikan */ }
+}
+
 export function toast(msg, type = 'info', ms = 2800) {
   const root = document.getElementById('toast-root');
   if (!root) return;

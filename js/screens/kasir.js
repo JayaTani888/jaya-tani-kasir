@@ -5,7 +5,7 @@ import { itemPicker } from '../picker.js';
 import { state, setMeta, getStok, saveTransaksi, onChange, itemName, bonList } from '../store.js';
 import { rp, fmtNum, round, norm, variantLabel, priceLabel } from '../format.js';
 import { scheduleSync } from '../sync.js';
-import { strukButtons, cetak } from '../struk-ui.js';
+import { strukButtons, cetak, printerChip } from '../struk-ui.js';
 
 const unitOf = (it, mode) => (mode === 'kemasan' ? it.kemasan : mode === 'ecer' ? it.bentukEcer : it.ukuran) || '';
 const priceOf = (it, mode) => Number(mode === 'kemasan' ? it.hargaKemasan : mode === 'ecer' ? it.hargaEcer : it.harga) || 0;
@@ -38,6 +38,7 @@ export function KasirScreen() {
 
   const detail = h('div', { class: 'kasir-detail' });
   const picker = itemPicker({
+    withTipe: false,
     onPick: (it) => {
       item = it;
       renderDetail();
@@ -419,12 +420,16 @@ export function KasirScreen() {
     });
   }
 
+  // Kasir tanpa Tipe Barang: langsung cari nama. Reset di kanan tombol Tambah.
   const left = h('section', { class: 'kasir-form form' },
-    picker.tipeRow,
     picker.nama.el,
     detail,
-    h('div', { class: 'actions start' }, h('button', { type: 'button', class: 'btn btn-save', onclick: add }, 'Tambah')));
+    h('div', { class: 'add-row' },
+      h('button', { type: 'button', class: 'btn btn-save', onclick: add }, 'Tambah'),
+      picker.resetButton()));
+  const pChip = printerChip();
   const right = h('section', { class: 'cart-panel' },
+    h('div', { class: 'printer-row' }, pChip.el),
     h('div', { class: 'cart' },
       h('div', { class: 'cart-head' }, h('b', null, 'Daftar Belanja'), countEl, clearBtn),
       list,
@@ -448,6 +453,7 @@ export function KasirScreen() {
     el: h('div', { class: 'kasir' }, left, right, bar),
     destroy() {
       off();
+      pChip.destroy();
       document.body.classList.remove('has-bar');
     },
   };

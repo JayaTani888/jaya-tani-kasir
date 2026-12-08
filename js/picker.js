@@ -5,7 +5,7 @@ import { combobox, h, icon } from './ui.js';
 import { state, activeItems, distinct, getStok, itemName } from './store.js';
 import { norm, priceLabel, stokText } from './format.js';
 
-export function itemPicker({ onPick, tipeRequired = false, showStock = true } = {}) {
+export function itemPicker({ onPick, tipeRequired = false, showStock = true, withTipe = true } = {}) {
   let picked = null;
   function set(it) {
     if (picked === it) return;
@@ -31,7 +31,7 @@ export function itemPicker({ onPick, tipeRequired = false, showStock = true } = 
     required: true,
     getOptions: () =>
       activeItems()
-        .filter((it) => !tipe.value || norm(it.tipe) === norm(tipe.value))
+        .filter((it) => !withTipe || !tipe.value || norm(it.tipe) === norm(tipe.value))
         .map((it) => ({
           value: it.id,
           // "AJI BASS 1 Liter" — kemasan hanya muncul bila ada barang kembar.
@@ -43,7 +43,7 @@ export function itemPicker({ onPick, tipeRequired = false, showStock = true } = 
     placeholderEmpty: 'Belum ada barang. Tambahkan lewat “Input Data Barang Baru”.',
     onChange: (id) => {
       const it = id ? state.items.get(id) : null;
-      if (it && norm(tipe.value) !== norm(it.tipe)) tipe.value = it.tipe;
+      if (withTipe && it && norm(tipe.value) !== norm(it.tipe)) tipe.value = it.tipe;
       set(it || null);
     },
   });
@@ -58,10 +58,10 @@ export function itemPicker({ onPick, tipeRequired = false, showStock = true } = 
     if (focus) nama.focus();
   }
 
-  const resetBtn = h('button', {
+  const resetBtn = () => h('button', {
     type: 'button',
     class: 'btn btn-ghost btn-sm filter-reset',
-    title: 'Hapus pilihan Tipe & Nama Barang',
+    title: 'Hapus pilihan barang',
     onclick: () => reset({ focus: true }),
   }, icon('refresh', 18), 'Reset');
 
@@ -69,7 +69,9 @@ export function itemPicker({ onPick, tipeRequired = false, showStock = true } = 
     tipe,
     nama,
     /** Baris Tipe Barang + tombol Reset. */
-    tipeRow: h('div', { class: 'filter-row' }, tipe.el, resetBtn),
+    tipeRow: h('div', { class: 'filter-row' }, tipe.el, resetBtn()),
+    /** Tombol Reset tersendiri (Kasir tidak memakai Tipe Barang). */
+    resetButton: resetBtn,
     get item() {
       return picked ? state.items.get(picked.id) || picked : null;
     },

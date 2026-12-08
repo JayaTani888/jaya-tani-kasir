@@ -42,7 +42,9 @@ export function HomeScreen() {
       h('a', { class: 'link-btn', href: '#/bon' }, icon('note'), h('span', null, 'Catatan Bon'), bonBadge),
       h('a', { class: 'link-btn', href: '#/pengaturan' }, icon('settings'), 'Pengaturan')),
     count,
-    h('p', { class: 'credit' }, h('span', null, 'Designed by Sinnu Group (Tama & Ani)'), versionEl));
+    h('div', { class: 'credit' },
+      h('img', { class: 'credit-logo', src: 'icons/logo-sinnu.png', alt: '' }),
+      h('div', { class: 'credit-text' }, h('span', null, 'Dibuat oleh Sinnu Daya Digital'), versionEl)));
 
   const offs = [onSync(update), onChange(update)];
   update();

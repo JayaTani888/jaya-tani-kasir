@@ -2,7 +2,7 @@
 // PENTING: naikkan VERSION setiap kali file aplikasi diperbarui di hosting,
 // supaya HP mengunduh versi baru.
 // Angka ini juga tampil di Beranda ("Versi 1.1.0").
-const VERSION = '1.2.1';
+const VERSION = '1.3.0';
 const CACHE = `jaya-tani-kasir-${VERSION}`;
 // Halaman utama disimpan dengan kunci './' (bukan 'index.html'), karena
 // sebagian hosting (mis. Cloudflare Pages) mengalihkan /index.html ke /.
@@ -36,6 +36,8 @@ const ASSETS = [
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png',
   'icons/logo-jaya-tani.png',
+  'icons/logo-sinnu.png',
+  'js/admin.js',
 ];
 
 // Jawaban hasil pengalihan (redirect) tidak boleh dipakai untuk membuka halaman:

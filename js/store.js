@@ -226,7 +226,7 @@ export function saveTransaksi(lines, bayar, bon = null) {
       deviceCode: state.meta.deviceCode,
       lines: lines.map((l) => ({
         itemId: l.itemId, tipe: l.tipe, nama: l.nama, variant: l.variant, label: l.label, mode: l.mode,
-        qty: l.qty, unit: l.unit, price: l.price, priceNormal: l.priceNormal ?? l.price, subtotal: l.subtotal,
+        qty: l.qty, unit: l.unit, price: l.price, priceNormal: l.priceNormal ?? l.price, subtotal: l.subtotal, isi: l.isi ?? 1,
       })),
     };
     const ops = [{ opId: uuid(), type: 'transaksi', data: trx, createdAt: ms }];
@@ -258,25 +258,120 @@ export function getTransaksiByDate(tanggal) {
 // Daftar bon dari server (disimpan di meta 'bons') + bon/pembayaran yang belum terkirim.
 
 export function bonList() {
-  const map = new Map((state.meta.bons || []).map((b) => [b.id, { ...b, pending: false }]));
+  const map = new Map((state.meta.bons || []).map((b) => [b.id, { ...b, bayar: [...(b.bayar || [])], pending: false }]));
   for (const op of state.outbox) {
     if (op.type !== 'transaksi' || !op.data.bon || map.has(op.data.bon.id)) continue;
     const d = op.data;
     map.set(d.bon.id, {
       id: d.bon.id, trxId: d.id, noTrx: d.noTrx, waktu: d.waktu, nama: d.bon.nama, telp: d.bon.telp,
-      total: d.total, dibayar: d.bayar, sisa: d.bon.sisa, lunasPada: null, pending: true,
+      total: d.total, bayarAwal: d.bayar, dibayar: d.bayar, sisa: d.bon.sisa, lunasPada: null, bayar: [], pending: true,
     });
   }
+  // Perubahan yang belum terkirim diterapkan berurutan.
   for (const op of state.outbox) {
-    if (op.type !== 'bayarBon') continue;
-    const b = map.get(op.data.bonId);
-    if (!b) continue;
-    b.dibayar += op.data.jumlah;
-    b.sisa = Math.max(0, b.sisa - op.data.jumlah);
-    if (b.sisa <= 0 && !b.lunasPada) b.lunasPada = op.data.waktu;
-    b.pending = true;
+    const d = op.data;
+    if (op.type === 'bayarBon') {
+      const b = map.get(d.bonId);
+      if (!b) continue;
+      b.bayar.push({ id: d.id, jumlah: d.jumlah, waktu: d.waktu, deviceCode: d.deviceCode, pending: true });
+      b.dibayar += d.jumlah;
+      b.sisa = Math.max(0, b.sisa - d.jumlah);
+      if (b.sisa <= 0 && !b.lunasPada) b.lunasPada = d.waktu;
+      b.pending = true;
+    } else if (op.type === 'hapusBayarBon') {
+      const b = map.get(d.bonId);
+      const p = b?.bayar.find((x) => x.id === d.payId);
+      if (!p) continue;
+      b.bayar = b.bayar.filter((x) => x !== p);
+      b.dibayar -= p.jumlah;
+      b.sisa = Math.max(0, b.total - b.dibayar);
+      if (b.sisa > 0) b.lunasPada = null;
+      b.pending = true;
+    } else if (op.type === 'ubahBon') {
+      const b = map.get(d.bonId);
+      if (!b) continue;
+      b.nama = d.nama;
+      b.telp = d.telp;
+      b.pending = true;
+    } else if (op.type === 'hapusBon') {
+      map.delete(d.bonId);
+    } else if (op.type === 'batalTrx') {
+      for (const [id, b] of map) if (b.trxId === d.trxId) map.delete(id);
+    }
   }
   return [...map.values()].sort((a, b) => b.waktu - a.waktu);
+}
+
+// ---- Admin (perlu PIN): batalkan transaksi, ubah/hapus bon ----
+
+const PERAN = { dev: 'adm. dev', user: 'adm. user' };
+export const peranLabel = (r) => PERAN[r] || r;
+
+async function sha256Hex(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+export const pinHash = (role, pin) => sha256Hex(`${state.meta.pins?.salt || ''}|${role}|${pin}`);
+
+/** Cocokkan PIN dengan adm. dev atau adm. user. Hasil: 'dev' | 'user' | null. */
+export async function verifyPin(pin, roles = ['dev', 'user']) {
+  const p = state.meta.pins;
+  if (!p?.salt) return null;
+  for (const r of roles) if (p[r] && (await pinHash(r, String(pin))) === p[r]) return r;
+  return null;
+}
+export const pinsReady = () => !!(state.meta.pins?.salt && (state.meta.pins.dev || state.meta.pins.user));
+
+function adminOp(type, data) {
+  const now = Date.now();
+  return { opId: uuid(), type, createdAt: now, data: { ...data, waktu: now, deviceId: state.meta.deviceId, deviceCode: state.meta.deviceCode } };
+}
+async function queue(ops) {
+  await db.tx(['outbox'], (t) => queueOps(t, ops));
+  state.outbox.push(...ops);
+  emit();
+}
+
+/** Batalkan transaksi: stok dikembalikan, bon transaksi itu ikut terhapus. */
+export function batalTransaksi(trx, by, alasan = '') {
+  return exclusive(async () => {
+    const now = Date.now();
+    const ops = [adminOp('batalTrx', { trxId: trx.id, noTrx: trx.noTrx, bonId: trx.bon?.id || null, by, alasan })];
+    for (const l of trx.lines || []) {
+      const it = state.items.get(l.itemId);
+      const isi = l.isi ?? (l.mode === 'ecer' ? Number(it?.isiEcer) || 1 : 1);
+      const src = it || { id: l.itemId, tipe: l.tipe, nama: l.nama, berkemasan: l.mode !== 'ukuran', kemasan: l.unit, ukuran: l.unit };
+      const delta = l.mode === 'ecer' ? l.qty / isi : l.qty;
+      ops.push(mutasiOp(src, { jenis: 'batal', delta, ket: `Batal ${trx.noTrx}: kembali ${fmtNum(l.qty)} ${l.unit}`, trxId: trx.id }, now));
+    }
+    const batal = { waktu: now, by, alasan };
+    await db.tx(['transactions', 'outbox'], (t) => {
+      t.put('transactions', { ...trx, batal });
+      queueOps(t, ops);
+    });
+    state.outbox.push(...ops);
+    emit();
+    return { ...trx, batal };
+  });
+}
+
+export const hapusBon = (bon, by, alasan = '') => exclusive(() => queue([adminOp('hapusBon', { bonId: bon.id, trxId: bon.trxId, nama: bon.nama, by, alasan })]));
+export const ubahBon = (bon, { nama, telp }, by) => exclusive(() => queue([adminOp('ubahBon', { bonId: bon.id, nama, telp, by })]));
+export const hapusBayarBon = (bon, pay, by) => exclusive(() => queue([adminOp('hapusBayarBon', { bonId: bon.id, payId: pay.id, jumlah: pay.jumlah, by })]));
+
+/** adm. dev mengganti PIN adm. user (berlaku langsung di HP ini, lalu dikirim ke spreadsheet). */
+export function setUserPin(newPin, devPin) {
+  return exclusive(async () => {
+    const op = adminOp('setPin', { role: 'user', pin: String(newPin), devPin: String(devPin), by: 'dev' });
+    const pins = { ...state.meta.pins, user: await pinHash('user', newPin) };
+    await db.tx(['outbox', 'meta'], (t) => {
+      queueOps(t, [op]);
+      t.put('meta', { key: 'pins', value: pins });
+    });
+    state.meta.pins = pins;
+    state.outbox.push(op);
+    emit();
+  });
 }
 
 /** Catat pembayaran (cicilan / pelunasan) sebuah bon. */
@@ -321,17 +416,23 @@ function normalizeServerBon(s) {
   const n = (v) => (v === '' || v == null || isNaN(Number(v)) ? 0 : Number(v));
   return {
     id: String(s.id || ''), trxId: String(s.trxId || ''), noTrx: String(s.noTrx || ''), waktu: n(s.waktu),
-    nama: String(s.nama || ''), telp: String(s.telp || ''), total: n(s.total), dibayar: n(s.dibayar), sisa: n(s.sisa),
+    nama: String(s.nama || ''), telp: String(s.telp || ''), total: n(s.total), bayarAwal: n(s.bayarAwal), dibayar: n(s.dibayar), sisa: n(s.sisa),
     lunasPada: s.lunasPada ? n(s.lunasPada) : null,
+    bayar: Array.isArray(s.bayar) ? s.bayar.map((p) => ({ id: String(p.id), jumlah: n(p.jumlah), waktu: n(p.waktu), deviceCode: String(p.deviceCode || '') })) : [],
   };
 }
 
-export function applySync(appliedIds, serverItems, serverBons = null) {
+export function applySync(appliedIds, serverItems, serverBons = null, serverPins = null) {
   return exclusive(async () => {
     if (Array.isArray(serverBons)) {
       const bons = serverBons.map(normalizeServerBon).filter((b) => b.id);
       state.meta.bons = bons;
       await db.tx(['meta'], (t) => { t.put('meta', { key: 'bons', value: bons }); });
+    }
+    // PIN dari server hanya diterima bila tidak ada penggantian PIN yang belum terkirim.
+    if (serverPins?.salt && !state.outbox.some((o) => o.type === 'setPin' && !appliedIds.includes(o.opId))) {
+      state.meta.pins = serverPins;
+      await db.tx(['meta'], (t) => { t.put('meta', { key: 'pins', value: serverPins }); });
     }
     const applied = new Set(appliedIds);
     const done = state.outbox.filter((o) => applied.has(o.opId));

@@ -1,7 +1,8 @@
 // Catatan Bon: daftar pembeli yang belum lunas + pencatatan pembayaran/cicilan.
 
-import { h, icon, textField, toast, modal } from '../ui.js';
-import { bonList, bayarBon, onChange } from '../store.js';
+import { h, icon, textField, toast, modal, confirmDialog } from '../ui.js';
+import { bonList, bayarBon, onChange, hapusBon, ubahBon, hapusBayarBon, peranLabel } from '../store.js';
+import { askPin } from '../admin.js';
 import { scheduleSync, onSync } from '../sync.js';
 import { rp, norm, fmtDateLong, localDate, fmtTime } from '../format.js';
 
@@ -69,7 +70,79 @@ export function BonScreen() {
       h('div', { class: 'muted small' },
         `${fmtDateLong(tglBelanja)} ${fmtTime(b.waktu)} · No. ${b.noTrx} · Belanja ${rp(b.total)} · Sudah dibayar ${rp(b.dibayar)}`,
         b.pending ? h('span', { class: 'badge wait' }, 'Menunggu dikirim') : null),
-      b.sisa > 0 ? h('div', { class: 'actions start' }, h('button', { type: 'button', class: 'btn btn-save btn-sm', onclick: () => pay(b) }, 'Bayar')) : null);
+      h('div', { class: 'bon-actions' },
+        b.sisa > 0 ? h('button', { type: 'button', class: 'btn btn-save btn-sm', onclick: () => pay(b) }, 'Bayar') : h('span'),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => kelola(b) }, icon('edit', 16), 'Ubah / Hapus')));
+  }
+
+  // ---- Admin: ubah nama/telp, hapus pembayaran, hapus bon (perlu PIN) ----
+  async function kelola(b0) {
+    const role = await askPin({ title: 'Ubah / hapus bon', note: `${b0.nama} · No. ${b0.noTrx}` });
+    if (!role) return;
+    const cur = () => bonList().find((x) => x.id === b0.id);
+    const b = cur();
+    if (!b) return;
+    const fNama = textField({ label: 'Atas nama', value: b.nama });
+    const fTelp = textField({ label: 'No. telp (opsional)', type: 'tel', value: b.telp });
+    fTelp.input.setAttribute('inputmode', 'tel');
+    const payList = h('div', { class: 'pay-list' });
+    let m = null;
+    const renderPays = () => {
+      const bb = cur();
+      const pays = bb ? bb.bayar : [];
+      payList.replaceChildren(...(pays.length
+        ? pays.map((p) => h('div', { class: 'pay-item' },
+          h('span', null, h('b', null, rp(p.jumlah)), h('span', { class: 'muted small' }, ` · ${fmtDateLong(localDate(new Date(p.waktu)))} ${fmtTime(p.waktu)}`)),
+          h('button', {
+            type: 'button',
+            class: 'btn btn-ghost btn-sm danger-text',
+            onclick: async () => {
+              const ok = await confirmDialog(`Hapus pembayaran ${rp(p.jumlah)}? Sisa bon akan bertambah lagi.`, { title: 'Hapus pembayaran', okText: 'Hapus', okClass: 'btn-cancel' });
+              if (!ok) return;
+              await hapusBayarBon(bb, p, role);
+              scheduleSync(800);
+              toast(`Pembayaran ${rp(p.jumlah)} dihapus`, 'ok');
+              renderPays();
+            },
+          }, icon('trash', 16), 'Hapus')))
+        : [h('p', { class: 'muted small' }, 'Belum ada pembayaran cicilan.')]));
+    };
+    renderPays();
+    const hapusBtn = h('button', {
+      type: 'button',
+      class: 'btn btn-cancel btn-sm',
+      onclick: async () => {
+        const ok = await confirmDialog(
+          `Hapus bon ${b.nama} (sisa ${rp(cur()?.sisa ?? b.sisa)})? Penjualannya tetap tercatat; hanya catatan hutangnya yang dihapus. Bila penjualannya juga dobel, batalkan transaksinya di Riwayat Transaksi.`,
+          { title: 'Hapus bon', okText: 'Hapus bon', okClass: 'btn-cancel' },
+        );
+        if (!ok) return;
+        await hapusBon(b, role);
+        scheduleSync(800);
+        toast(`Bon ${b.nama} dihapus oleh ${peranLabel(role)}`, 'ok', 3500);
+        m?.close();
+      },
+    }, icon('trash', 16), 'Hapus bon ini');
+    m = modal({
+      title: `Kelola bon · ${b.nama}`,
+      body: h('div', { class: 'form' },
+        h('div', { class: 'muted small' }, `No. ${b.noTrx} · Belanja ${rp(b.total)} · Dibayar saat belanja ${rp(b.bayarAwal ?? 0)}`),
+        h('h3', { class: 'sub-h' }, 'Nama & no. telp'), fNama.el, fTelp.el,
+        h('div', { class: 'actions start' }, h('button', {
+          type: 'button',
+          class: 'btn btn-save btn-sm',
+          onclick: async () => {
+            const nm = fNama.raw;
+            if (!nm) { fNama.setError('Nama wajib diisi'); return; }
+            await ubahBon(b, { nama: nm, telp: fTelp.raw }, role);
+            scheduleSync(800);
+            toast('Nama & no. telp disimpan', 'ok');
+          },
+        }, 'Simpan nama & telp')),
+        h('h3', { class: 'sub-h' }, 'Pembayaran cicilan'), payList,
+        h('h3', { class: 'sub-h' }, 'Hapus bon'), h('div', { class: 'actions start' }, hapusBtn)),
+      actions: [{ label: 'Tutup', class: 'btn-ghost' }],
+    });
   }
 
   function render() {

@@ -1,9 +1,10 @@
 // Pengaturan koneksi ke Google Sheets + status sinkron.
 
-import { h, icon, textField, choice, toast } from '../ui.js';
+import { h, icon, textField, choice, toast, getZoom, applyZoom } from '../ui.js';
 import { strukSettings, STRUK_DEFAULT, contohTrx } from '../struk.js';
-import { btSupported, pickPrinter, printerName } from '../printer.js';
-import { cetak } from '../struk-ui.js';
+import { btSupported, pickPrinter, printerName, printerMode, setPrinterMode, forgetPrinter, canRemember } from '../printer.js';
+import { cetak, printerChip } from '../struk-ui.js';
+import { adminSection } from '../admin.js';
 import { state, setMeta, onChange, activeItems } from '../store.js';
 import { callApi, syncNow, describeStatus, onSync, isConfigured, syncState, NetError } from '../sync.js';
 
@@ -88,40 +89,79 @@ export function SettingsScreen() {
     options: [{ value: 32, label: 'Kertas 58 mm' }, { value: 48, label: 'Kertas 80 mm' }],
     value: Number(ss.lebar) === 48 ? 48 : 32,
   });
-  const printerSt = h('div', { class: 'muted small' });
-  const updPrinter = () => {
-    printerSt.textContent = !btSupported()
-      ? 'Perangkat/browser ini tidak bisa cetak langsung lewat Bluetooth (perlu HP Android + Chrome). Struk tetap bisa dibagikan ke WhatsApp.'
-      : printerName() ? `Printer: ${printerName()}` : 'Belum ada printer dipilih.';
-  };
-  updPrinter();
   async function saveStruk(silent = false) {
     await setMeta('struk', {
       namaToko: fToko.value || STRUK_DEFAULT.namaToko, alamat: fAlamat.value, telp: fTelp.value, pesan: fPesan.value, lebar: fLebar.value,
     });
     if (!silent) toast('Pengaturan struk tersimpan', 'ok');
   }
+
+  // Cara cetak: Bluetooth langsung (sambung sekali di sini) atau lewat aplikasi RawBT.
+  const modeC = choice({
+    options: [{ value: 'bt', label: 'Bluetooth langsung' }, { value: 'rawbt', label: 'Lewat aplikasi RawBT' }],
+    value: printerMode(),
+    className: 'stack-choices',
+    onChange: async (v) => { await setPrinterMode(v); updPrinter(); },
+  });
+  const chip = printerChip();
+  const printerInfo = h('div', { class: 'printer-info muted small' });
   const pickBtn = h('button', {
     type: 'button',
-    class: 'btn btn-ghost btn-sm',
+    class: 'btn btn-save btn-sm',
     onclick: async () => {
+      pickBtn.disabled = true;
       try {
         const n = await pickPrinter();
-        toast(`Tersambung ke ${n}`, 'ok');
+        toast(`Tersambung ke ${n}. Printer terkunci untuk mencetak struk.`, 'ok', 4000);
       } catch (e) {
-        toast(e.message || String(e), 'err', 6000);
+        if (e.code !== 'cancel') toast(e.message || String(e), 'err', 7000);
+      } finally {
+        pickBtn.disabled = false;
       }
       updPrinter();
     },
-  }, icon('printer', 18), 'Pilih printer');
+  }, icon('printer', 18), 'Sambungkan printer');
+  const forgetBtn = h('button', {
+    type: 'button',
+    class: 'btn btn-ghost btn-sm',
+    onclick: async () => { await forgetPrinter(); updPrinter(); toast('Printer dilupakan', 'info'); },
+  }, 'Lupakan printer');
   const testBtn = h('button', { type: 'button', class: 'btn btn-print btn-sm' }, 'Tes cetak');
   testBtn.addEventListener('click', async () => {
     await saveStruk(true);
     await cetak(contohTrx(), testBtn);
-    updPrinter();
   });
-  pickBtn.disabled = !btSupported();
-  testBtn.disabled = !btSupported();
+  const btBox = h('div', { class: 'form-sec' }, h('div', { class: 'actions start wrap' }, pickBtn, forgetBtn), printerInfo);
+  const rawbtBox = h('div', { class: 'form-sec' },
+    h('p', { class: 'muted small' },
+      'Pasang aplikasi gratis ', h('b', null, 'RawBT'), ' dari Play Store, buka RawBT lalu pilih printer Bluetooth-mu sekali saja (RawBT mengingatnya seterusnya). ',
+      'Setiap kali “Cetak struk”, struk dikirim ke RawBT dan langsung tercetak.'),
+    h('a', { class: 'btn btn-ghost btn-sm', href: 'https://play.google.com/store/apps/details?id=ru.a402d.rawbtprinter', target: '_blank', rel: 'noopener' }, 'Buka RawBT di Play Store'));
+  function updPrinter() {
+    const bt = printerMode() === 'bt';
+    btBox.hidden = !bt;
+    rawbtBox.hidden = bt;
+    pickBtn.disabled = !btSupported();
+    forgetBtn.hidden = !printerName();
+    pickBtn.replaceChildren(icon('printer', 18), printerName() ? 'Sambungkan ulang / ganti printer' : 'Sambungkan printer');
+    printerInfo.replaceChildren(...(!btSupported()
+      ? ['HP/browser ini tidak mendukung Bluetooth langsung (perlu HP Android + Chrome). Pilih “Lewat aplikasi RawBT”.']
+      : [
+          printerName() ? h('div', null, 'Printer terpilih: ', h('b', null, printerName())) : 'Belum ada printer. Ketuk “Sambungkan printer” sekali, lalu pilih printer dari daftar.',
+          h('div', null, canRemember()
+            ? 'HP ini bisa mengingat printer walau aplikasi ditutup.'
+            : 'Printer tetap tersambung selama aplikasi terbuka. Bila aplikasi ditutup penuh, sambungkan sekali lagi di sini — atau aktifkan pengaturan Chrome di PANDUAN agar diingat permanen.'),
+        ]));
+  }
+  updPrinter();
+  offs.push(chip.destroy);
+
+  // Ukuran tampilan (per HP)
+  const zoomC = choice({
+    options: [{ value: 'normal', label: 'Normal' }, { value: 'besar', label: 'Besar' }, { value: 'sangat', label: 'Sangat besar' }],
+    value: getZoom(),
+    onChange: (v) => applyZoom(v),
+  });
 
   const code = state.meta.deviceCode || 'ABC';
   const el = h('div', { class: 'page-settings' },
@@ -134,9 +174,15 @@ export function SettingsScreen() {
       result),
     h('section', { class: 'card sync-card' }, stEl, syncBtn),
     h('section', { class: 'card form' },
-      h('h2', null, 'Struk & printer'),
-      printerSt,
-      h('div', { class: 'actions start' }, pickBtn, testBtn),
+      h('h2', null, 'Ukuran tampilan'),
+      h('p', { class: 'muted small' }, 'Perbesar tulisan dan tombol di HP ini bila sulit dibaca.'),
+      zoomC.el),
+    adminSection(offs),
+    h('section', { class: 'card form' },
+      h('div', { class: 'card-title-row' }, h('h2', null, 'Struk & printer'), chip.el),
+      h('div', { class: 'q' }, 'Cara mencetak'), modeC.el,
+      btBox, rawbtBox,
+      h('div', { class: 'actions start' }, testBtn),
       fToko.el, fAlamat.el, fTelp.el, fPesan.el,
       h('div', { class: 'q' }, 'Ukuran kertas printer'), fLebar.el,
       h('div', { class: 'actions start' }, h('button', { type: 'button', class: 'btn btn-save', onclick: () => saveStruk() }, 'Simpan pengaturan struk')),

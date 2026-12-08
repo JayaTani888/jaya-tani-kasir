@@ -2,7 +2,8 @@
 
 import { init, onChange } from './store.js';
 import { startAutoSync, onSync, describeStatus } from './sync.js';
-import { h, closeAllModals } from './ui.js';
+import { h, closeAllModals, applyZoom, getZoom } from './ui.js';
+import { initPrinter } from './printer.js';
 import { HomeScreen } from './screens/home.js';
 import { InputScreen } from './screens/input.js';
 import { UpdateScreen } from './screens/update.js';
@@ -73,6 +74,7 @@ function registerSW() {
 }
 
 async function boot() {
+  applyZoom(getZoom());
   const params = new URLSearchParams(location.search);
   // Mode uji lokal: ?mock memakai tiruan Apps Script di browser (folder dev/).
   if (params.has('mock')) {
@@ -101,6 +103,7 @@ async function boot() {
   onSync(updateChip);
   onChange(updateChip);
   startAutoSync();
+  initPrinter(); // sambungkan kembali printer yang pernah dipilih (bila browser mengizinkan)
   registerSW();
   navigator.storage?.persist?.().catch(() => {});
 }
