@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kasir Jaya Tani</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#17611f}a:hover{color:#0f3d14}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #f3f6f1; font-family: Roboto, system-ui, 'Segoe UI', sans-serif; color: #111811; display: flex; flex-direction: column; overflow: hidden">
+  <header style="height: 64px; flex: none; background: #ffffff; border-bottom: 1px solid #d6dbd7; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 4px; box-sizing: border-box">
+    <a href="Main.dc.html" aria-label="Kembali ke beranda" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px; color: #111811">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#111811" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+    </a>
+    <h1 style="margin: 0; flex: 1; font-size: 22px; font-weight: 800">Kasir</h1>
+    <span style="display: inline-flex; align-items: center; gap: 6px; background: #e6f2e3; color: #17611f; font-size: 14px; font-weight: 700; padding: 7px 10px; border-radius: 999px">
+      <span style="width: 9px; height: 9px; border-radius: 50%; background: #1f7a28; display: inline-block"></span>Online
+    </span>
+    <span style="display: inline-flex; align-items: center; gap: 6px; background: #e6f2e3; color: #17611f; font-size: 14px; font-weight: 700; padding: 7px 10px; border-radius: 999px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#17611f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Siap
+    </span>
+  </header>
+
+  <main style="flex: 1; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; zoom: {{scale}}">
+    <label style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 16px; font-weight: 700; color: #3e4741">Cari barang</span>
+      <span style="display: flex; align-items: center; gap: 8px; height: 56px; background: #ffffff; border: 2px solid #7d847f; border-radius: 12px; padding: 0 4px 0 12px; box-sizing: border-box">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3e4741" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+        <input type="text" placeholder="contoh: npk 1" style="flex: 1; min-width: 0; border: 0; outline: none; font-size: 20px; font-family: inherit; color: #111811; background: transparent">
+        <button type="button" aria-label="Kenali barang dengan kamera" style="width: 46px; height: 46px; border: 0; border-radius: 10px; background: #e6f2e3; display: flex; align-items: center; justify-content: center; cursor: pointer">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#17611f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+        </button>
+      </span>
+    </label>
+
+    <section style="background: #ffffff; border: 2px solid #1f7a28; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 22px; font-weight: 800">Pupuk NPK 16-16-16</span>
+        <span style="font-size: 16px; color: #3e4741">Stok: 6 karung · 14 kg</span>
+      </div>
+      <div role="group" aria-label="Cara beli" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 2px solid #1f7a28; border-radius: 12px; overflow: hidden">
+        <button type="button" style="height: 48px; border: 0; background: #1f7a28; color: #ffffff; font-size: 18px; font-weight: 700">Eceran (kg)</button>
+        <button type="button" style="height: 48px; border: 0; background: #ffffff; color: #17611f; font-size: 18px; font-weight: 700">Karung</button>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px">
+        <div style="display: flex; align-items: center; gap: 6px; flex: none">
+          <button type="button" aria-label="Kurangi" style="width: 52px; height: 56px; border: 2px solid #7d847f; border-radius: 12px; background: #ffffff; font-size: 28px; font-weight: 700; color: #111811">−</button>
+          <span style="width: 72px; height: 56px; border: 2px solid #7d847f; border-radius: 12px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 24px; font-weight: 800">1<span style="font-size: 16px; font-weight: 600; color: #3e4741">kg</span></span>
+          <button type="button" aria-label="Tambah jumlah" style="width: 52px; height: 56px; border: 2px solid #7d847f; border-radius: 12px; background: #ffffff; font-size: 28px; font-weight: 700; color: #111811">+</button>
+        </div>
+        <div style="flex: 1; display: flex; flex-direction: column; align-items: flex-end; min-width: 0">
+          <span style="font-size: 20px; font-weight: 800; white-space: nowrap">Rp15.000<span style="font-size: 16px; font-weight: 500; color: #3e4741">/kg</span></span>
+          <button type="button" onClick="{{toggleHarga}}" style="border: 0; background: none; color: #17611f; font-size: 16px; font-weight: 700; text-decoration: underline; padding: 4px 0; cursor: pointer">{{hargaLabel}}</button>
+        </div>
+      </div>
+      <sc-if value="{{editHarga}}" hint-placeholder-val="{{ false }}">
+        <label style="display: flex; flex-direction: column; gap: 6px; background: #fff1e0; border-radius: 12px; padding: 10px 12px">
+          <span style="font-size: 16px; font-weight: 700; color: #8a3f06">Harga khusus per kg</span>
+          <input type="text" value="Rp14.000" style="height: 52px; border: 2px solid #9a4a07; border-radius: 10px; padding: 0 12px; font-size: 22px; font-weight: 800; font-family: inherit; min-width: 0; background: #ffffff">
+          <span style="font-size: 16px; color: #5b2a04">Harga normal Rp15.000 tetap tercatat di Sheets.</span>
+        </label>
+      </sc-if>
+      <button type="button" style="height: 56px; border: 0; border-radius: 12px; background: #1f7a28; color: #ffffff; font-size: 20px; font-weight: 800; cursor: pointer">Tambah ke belanja</button>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 800">Daftar belanja (3)</h2>
+        <button type="button" style="border: 0; background: none; color: #b3261e; font-size: 16px; font-weight: 700; padding: 10px 0; cursor: pointer">Kosongkan</button>
+      </div>
+      <div style="background: #ffffff; border: 1px solid #d6dbd7; border-radius: 14px; overflow: hidden">
+        <sc-for list="{{items}}" as="item" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 10px 6px 10px 14px; border-bottom: 1px solid #e3e8e3">
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+              <span style="font-size: 20px; font-weight: 700">{{item.name}}</span>
+              <span style="font-size: 18px; color: #3e4741">{{item.detail}}</span>
+            </div>
+            <span style="font-size: 20px; font-weight: 800; white-space: nowrap">{{item.sub}}</span>
+            <button type="button" aria-label="Hapus dari daftar" style="width: 44px; height: 44px; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5d665f" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+            </button>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+    <p style="margin: 0; font-size: 14px; color: #4f5852">Data contoh, bukan data toko.</p>
+  </main>
+
+  <footer style="flex: none; background: #ffffff; border-top: 1px solid #d6dbd7; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px">
+    <div role="group" aria-label="Cara bayar" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+        <button type="button" onClick="{{m.pick}}" style="height: 52px; border-radius: 12px; font-size: 18px; font-weight: 800; cursor: pointer; border: 2px solid {{m.bd}}; background: {{m.bg}}; color: {{m.fg}}">{{m.label}}</button>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{isLebih}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <div style="flex: 1; height: 56px; border: 3px solid #1f7a28; border-radius: 12px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: #ffffff; min-width: 0">
+            <span style="font-size: 16px; font-weight: 700; color: #3e4741">Uang diterima</span>
+            <span style="font-size: 24px; font-weight: 900">{{cashText}}</span>
+          </div>
+          <button type="button" onClick="{{backspace}}" aria-label="Hapus satu angka" style="width: 56px; height: 56px; flex: none; border: 0; border-radius: 12px; background: #eef0ee; font-size: 24px; font-weight: 700; cursor: pointer">⌫</button>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between; border-radius: 12px; padding: 8px 14px; background: {{changeBg}}">
+          <span style="font-size: 18px; font-weight: 700; color: {{changeFg}}">{{changeLabel}}</span>
+          <span style="font-size: 26px; font-weight: 900; color: #111811">{{changeText}}</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{pad}}" as="k" hint-placeholder-count="12">
+            <button type="button" onClick="{{k.press}}" style="height: 50px; border: 0; border-radius: 10px; background: #eef0ee; color: #111811; font-size: 24px; font-weight: 800; cursor: pointer">{{k.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isBon}}" hint-placeholder-val="{{ false }}">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <label style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 16px; font-weight: 700; color: #3e4741">Nama pelanggan</span>
+          <input type="text" placeholder="Ketik nama" style="height: 50px; border: 2px solid #7d847f; border-radius: 10px; padding: 0 10px; font-size: 18px; font-family: inherit; min-width: 0">
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 16px; font-weight: 700; color: #3e4741">Dibayar sekarang</span>
+          <input type="text" placeholder="Rp0" style="height: 50px; border: 2px solid #7d847f; border-radius: 10px; padding: 0 10px; font-size: 18px; font-family: inherit; min-width: 0">
+        </label>
+      </div>
+    </sc-if>
+
+    <div style="display: flex; align-items: baseline; justify-content: space-between">
+      <span style="font-size: 20px; font-weight: 800">Total <span style="font-size: 16px; font-weight: 600; color: #3e4741">· 3 barang</span></span>
+      <span style="font-size: 32px; font-weight: 900">Rp187.000</span>
+    </div>
+    <a href="KasirSelesai.dc.html" style="height: 58px; border-radius: 14px; background: {{doneBg}}; color: #ffffff; font-size: 22px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-decoration: none">{{doneLabel}}</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"ukuran":{"editor":"enum","options":["Normal","Besar","Sangat besar"],"default":"Normal"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mode: 'pas', cash: '200000', editHarga: false }; }
+  renderVals() {
+    const u = this.props.ukuran ?? 'Normal';
+    const scale = u === 'Sangat besar' ? 1.25 : u === 'Besar' ? 1.12 : 1;
+    const total = 187000;
+    const rp = (n) => 'Rp' + n.toLocaleString('id-ID');
+    const mode = this.state.mode;
+    const modes = [
+      { id: 'pas', label: 'Uang pas' },
+      { id: 'lebih', label: 'Uang lebih' },
+      { id: 'bon', label: 'Bon' },
+    ].map((m) => {
+      const on = m.id === mode;
+      const onColor = m.id === 'bon' ? '#9a4a07' : '#1f7a28';
+      return {
+        ...m,
+        pick: () => this.setState({ mode: m.id }),
+        bd: on ? onColor : '#7d847f',
+        bg: on ? onColor : '#ffffff',
+        fg: on ? '#ffffff' : '#111811',
+      };
+    });
+    const cashVal = parseInt(this.state.cash || '0', 10);
+    const diff = cashVal - total;
+    const kurang = diff < 0;
+    const kembalian = rp(Math.max(diff, 0));
+    const add = (d) => () => { const next = (this.state.cash === '0' ? '' : this.state.cash) + d; if (next.length <= 9) this.setState({ cash: String(parseInt(next, 10)) }); };
+    const pad = ['1','2','3','4','5','6','7','8','9','0','00','000'].map((d) => ({ label: d, press: add(d) }));
+    const doneLabel = mode === 'pas' ? 'Selesai · uang pas' : mode === 'lebih' ? (kurang ? 'Uang masih kurang' : 'Selesai · kembali ' + kembalian) : 'Simpan sebagai bon';
+    const doneBg = mode === 'bon' ? '#9a4a07' : (mode === 'lebih' && kurang) ? '#7d847f' : '#1f7a28';
+    return {
+      scale,
+      modes,
+      cashText: rp(cashVal),
+      backspace: () => this.setState({ cash: this.state.cash.length > 1 ? this.state.cash.slice(0, -1) : '0' }),
+      pad,
+      changeLabel: kurang ? 'Uang kurang' : 'Kembalian',
+      changeText: rp(Math.abs(diff)),
+      changeBg: kurang ? '#fff1e0' : '#e6f2e3',
+      changeFg: kurang ? '#8a3f06' : '#17611f',
+      doneLabel,
+      editHarga: this.state.editHarga,
+      hargaLabel: this.state.editHarga ? 'Pakai harga normal' : 'Ubah harga',
+      toggleHarga: () => this.setState({ editHarga: !this.state.editHarga }),
+      doneBg,
+      isLebih: mode === 'lebih',
+      isBon: mode === 'bon',
+      items: [
+        { name: 'Pupuk Urea', detail: '2 kg × Rp12.000', sub: 'Rp24.000' },
+        { name: 'AJI BASS 1 Liter', detail: '1 jerigen × Rp68.000', sub: 'Rp68.000' },
+        { name: 'Benih jagung 1 kg', detail: '1 bungkus × Rp95.000', sub: 'Rp95.000' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

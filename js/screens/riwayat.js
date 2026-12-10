@@ -1,57 +1,91 @@
-// Riwayat transaksi per tanggal (dari perangkat ini).
+// Riwayat transaksi (DESIGN.md bagian 6, mockup Riwayat.dc.html): chip tanggal, ringkasan,
+// kartu transaksi yang bisa dibuka-tutup. Ubah dan Batalkan perlu PIN admin.
 
-import { h, icon, textField, toast, modal } from '../ui.js';
+import { h, icon, chipChoice, field, badge, empty, note, sheet, toast } from '../ui.js';
 import { getTransaksiByDate, onChange, batalTransaksi, peranLabel, state, setMeta } from '../store.js';
 import { rp, fmtNum, localDate, shiftDate, fmtDateLong, fmtTime } from '../format.js';
-import { strukButtons } from '../struk-ui.js';
+import { cetak, bagikan } from '../struk-ui.js';
 import { askPin } from '../admin.js';
 import { scheduleSync } from '../sync.js';
 
 export function RiwayatScreen() {
-  let tanggal = localDate();
+  const hariIni = localDate();
+  let tanggal = hariIni;
   const openIds = new Set();
 
-  const dateIn = h('input', { type: 'date', class: 'date-input', value: tanggal, max: localDate(), 'aria-label': 'Tanggal' });
-  dateIn.addEventListener('change', () => {
-    if (dateIn.value) {
-      tanggal = dateIn.value;
-      load();
-    }
+  const pilihan = chipChoice({
+    options: [
+      { value: 'hari', label: 'Hari ini' },
+      { value: 'kemarin', label: 'Kemarin' },
+      { value: 'pilih', label: 'Pilih tanggal' },
+    ],
+    value: 'hari',
+    solid: true,
+    label: 'Tanggal',
+    onChange: (v) => {
+      if (v === 'hari') setTanggal(hariIni);
+      else if (v === 'kemarin') setTanggal(shiftDate(hariIni, -1));
+      else pilihTanggal();
+    },
   });
-  const prevB = h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': 'Hari sebelumnya', onclick: () => go(-1) }, '‹');
-  const nextB = h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': 'Hari berikutnya', onclick: () => go(1) }, '›');
-  function go(n) {
-    const t = shiftDate(tanggal, n);
-    if (t > localDate()) return;
+  const pilihBtn = pilihan.buttons[2];
+  const judulTgl = h('p', { class: 't-sm t-muted' });
+
+  function setTanggal(t) {
     tanggal = t;
-    dateIn.value = t;
+    pilihan.value = t === hariIni ? 'hari' : t === shiftDate(hariIni, -1) ? 'kemarin' : 'pilih';
+    pilihBtn.textContent = pilihan.value === 'pilih' ? new Date(`${t}T00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Pilih tanggal';
     load();
   }
 
-  const sum = h('div', { class: 'card day-sum' });
-  const listEl = h('div', { class: 'trx-list' });
+  function pilihTanggal() {
+    const f = field({ label: 'Tanggal', type: 'date', value: tanggal });
+    f.input.max = hariIni;
+    sheet({
+      title: 'Pilih tanggal',
+      body: f.el,
+      actions: [
+        { label: 'Batal', class: 'btn-secondary', onClick: () => setTanggal(tanggal) },
+        {
+          label: 'Tampilkan',
+          class: 'btn-primary',
+          onClick: () => {
+            const v = f.input.value;
+            if (!v || v > hariIni) {
+              f.setError('Pilih tanggal hari ini atau sebelumnya');
+              return false;
+            }
+            setTanggal(v);
+            return true;
+          },
+        },
+      ],
+      onClose: (v) => { if (v === undefined) setTanggal(tanggal); },
+    });
+  }
+
+  const stats = h('div', { class: 'stats' });
+  const listEl = h('div', { class: 'stack stack--sm' });
 
   // ---- Admin: batalkan / ubah transaksi (perlu PIN) ----
   async function batalkan(t, { ubah = false } = {}) {
-    const role = await askPin({
-      title: ubah ? 'Ubah transaksi' : 'Batalkan transaksi',
-      note: `No. ${t.noTrx} · ${rp(t.total)}`,
-    });
+    const role = await askPin({ untuk: `${ubah ? 'ubah' : 'batalkan'} transaksi ${fmtTime(t.waktu)} · ${rp(t.total)}` });
     if (!role) return;
-    const alasan = textField({ label: 'Alasan (opsional), mis. tercatat dua kali' });
-    modal({
+    const alasan = field({ label: 'Alasan (boleh kosong)', placeholder: 'mis. tercatat dua kali' });
+    sheet({
       title: ubah ? 'Ubah transaksi ini?' : 'Batalkan transaksi ini?',
-      body: h('div', { class: 'form' },
-        h('p', { class: 'modal-msg' }, ubah
-          ? 'Transaksi ini dibatalkan (stok dikembalikan), lalu barang-barangnya dimasukkan lagi ke Daftar Belanja untuk diperbaiki dan disimpan ulang dengan nomor baru.'
-          : 'Stok barang dikembalikan. Bila transaksi ini punya bon, bonnya ikut terhapus. Di spreadsheet, baris transaksi ditandai “Dibatalkan”.'),
-        t.bon ? h('p', { class: 'modal-msg bon-line' }, `Bon atas nama ${t.bon.nama} ikut terhapus.`) : null,
+      sub: `No. ${t.noTrx} · ${rp(t.total)}`,
+      body: h('div', { class: 'stack' },
+        h('p', { class: 'sheet__msg' }, ubah
+          ? 'Transaksi ini dibatalkan (stok dikembalikan), lalu barangnya dimasukkan lagi ke daftar belanja Kasir untuk diperbaiki dan disimpan dengan nomor baru.'
+          : 'Stok barang dikembalikan. Di spreadsheet, transaksi ditandai "Dibatalkan" (tidak dihapus).'),
+        t.bon ? note(`Bon atas nama ${t.bon.nama} ikut terhapus.`) : null,
         alasan.el),
       actions: [
-        { label: 'Kembali', class: 'btn-ghost' },
+        { label: 'Kembali', class: 'btn-secondary' },
         {
-          label: ubah ? 'Ubah' : 'Batalkan transaksi',
-          class: 'btn-cancel',
+          label: ubah ? 'Ubah transaksi' : 'Batalkan transaksi',
+          class: 'btn-danger',
           onClick: async () => {
             try {
               await batalTransaksi(t, role, alasan.raw);
@@ -60,7 +94,7 @@ export function RiwayatScreen() {
               return false;
             }
             scheduleSync(800);
-            toast(`Transaksi ${t.noTrx} dibatalkan oleh ${peranLabel(role)}`, 'ok', 3500);
+            toast(`Transaksi ${fmtTime(t.waktu)} dibatalkan oleh ${peranLabel(role)}`, 'ok', 3500);
             if (ubah) {
               await keKasir(t);
               location.hash = '#/kasir';
@@ -72,7 +106,7 @@ export function RiwayatScreen() {
     });
   }
 
-  // Masukkan barang transaksi lama ke Daftar Belanja (ditambahkan ke isi yang sudah ada).
+  // Masukkan barang transaksi lama ke daftar belanja (ditambahkan ke isi yang sudah ada).
   async function keKasir(t) {
     const cart = state.meta.cart && Array.isArray(state.meta.cart.lines) ? JSON.parse(JSON.stringify(state.meta.cart)) : { lines: [] };
     for (const l of t.lines) {
@@ -87,33 +121,41 @@ export function RiwayatScreen() {
     await setMeta('cart', cart);
   }
 
-  function card(t) {
+  function kartu(t) {
     const batal = !!t.batal;
-    const d = h('details', { class: `trx ${batal ? 'batal' : ''}`, open: openIds.has(t.id) },
-      h('summary', null,
-        h('span', { class: 'trx-main' }, h('b', null, t.noTrx), h('span', { class: 'muted small' }, `${fmtTime(t.waktu)} · ${t.lines.length} barang`)),
-        h('span', { class: 'trx-side' }, h('b', { class: 'trx-total' }, rp(t.total)),
-          batal ? h('span', { class: 'badge batal' }, 'Dibatalkan') : null,
-          !batal && t.bon ? h('span', { class: 'badge bon' }, 'Bon') : null,
-          h('span', { class: `badge ${t.synced ? '' : 'wait'}` }, t.synced ? 'Terkirim' : 'Menunggu'))),
-      h('ul', { class: 'trx-lines' },
-        t.lines.map((l) =>
-          h('li', null,
-            h('span', null, l.label || `${l.nama}${l.variant && l.mode !== 'ukuran' ? ` (${l.variant})` : ''}`, h('span', { class: 'muted small' }, ` · ${fmtNum(l.qty)} ${l.unit} × ${rp(l.price)}`)),
-            h('span', null, rp(l.subtotal))))),
-      t.bon
-        ? h('div', { class: 'trx-pay small bon-line' }, `Dibayar ${rp(t.bayar)} · Bon atas nama ${t.bon.nama} · sisa saat belanja ${rp(t.bon.sisa)}`)
-        : t.bayar != null ? h('div', { class: 'trx-pay muted small' }, `Uang diterima ${rp(t.bayar)} · Kembalian ${rp(t.kembalian)}`) : null,
-      batal
-        ? h('div', { class: 'trx-pay small batal-line' },
-          `Dibatalkan oleh ${peranLabel(t.batal.by)} · ${fmtTime(t.batal.waktu)}${t.batal.alasan ? ` · ${t.batal.alasan}` : ''}`)
-        : h('div', { class: 'trx-actions' },
-          strukButtons(t),
-          h('div', { class: 'admin-btns' },
-            h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => batalkan(t, { ubah: true }) }, icon('edit', 16), 'Ubah'),
-            h('button', { type: 'button', class: 'btn btn-ghost btn-sm danger-text', onclick: () => batalkan(t) }, icon('x', 16), 'Batalkan'))));
-    d.addEventListener('toggle', () => (d.open ? openIds.add(t.id) : openIds.delete(t.id)));
-    return d;
+    const open = openIds.has(t.id);
+    const chip = batal ? badge('Dibatalkan', 'danger') : t.bon ? badge('Bon', 'bon') : badge('Lunas', 'ok');
+    const head = h('button', { type: 'button', class: 'trx__head', 'aria-expanded': open ? 'true' : 'false' },
+      h('span', { class: 'trx__main' },
+        h('span', { class: 'trx__meta' }, `${fmtTime(t.waktu)} · ${t.lines.length} barang${t.synced ? '' : ' · belum terkirim'}`),
+        h('span', { class: 'trx__total' }, rp(t.total))),
+      chip,
+      h('span', { class: 'trx__chev' }, icon('chevDown', 22)));
+    const card = h('article', { class: `trx ${open ? 'is-open' : ''} ${batal ? 'is-batal' : ''}`.trim() }, head);
+    if (open) {
+      const bayarInfo = t.bon
+        ? `Dibayar ${rp(t.bayar)} · bon atas nama ${t.bon.nama} (sisa saat belanja ${rp(t.bon.sisa)})`
+        : t.bayar != null ? `Uang diterima ${rp(t.bayar)} · kembalian ${rp(t.kembalian)}` : '';
+      const cetakBtn = h('button', { type: 'button', class: 'btn btn-primary' }, 'Cetak ulang');
+      cetakBtn.addEventListener('click', () => cetak(t, cetakBtn));
+      card.append(h('div', { class: 'trx__body' },
+        h('div', { class: 'trx__lines' }, t.lines.map((l) => h('div', { class: 'trx__line' },
+          h('span', null, `${l.label || l.nama} · ${fmtNum(l.qty)} ${l.unit}`), h('b', null, rp(l.subtotal))))),
+        bayarInfo ? h('p', { class: 't-sm t-muted' }, `No. ${t.noTrx} · ${bayarInfo}`) : null,
+        batal
+          ? note(`Dibatalkan oleh ${peranLabel(t.batal.by)} · ${fmtTime(t.batal.waktu)}${t.batal.alasan ? ` · ${t.batal.alasan}` : ''}`, 'danger', 'x')
+          : h('div', { class: 'trx__actions' },
+            cetakBtn,
+            h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => bagikan(t) }, 'Kirim ke WA'),
+            h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => batalkan(t, { ubah: true }) }, icon('lock', 18), 'Ubah'),
+            h('button', { type: 'button', class: 'btn btn-danger', onclick: () => batalkan(t) }, icon('lock', 18), 'Batalkan'))));
+    }
+    head.addEventListener('click', () => {
+      if (openIds.has(t.id)) openIds.delete(t.id);
+      else openIds.add(t.id);
+      card.replaceWith(kartu(t));
+    });
+    return card;
   }
 
   let seq = 0;
@@ -123,23 +165,25 @@ export function RiwayatScreen() {
     if (my !== seq) return;
     const aktif = rows.filter((t) => !t.batal);
     const total = aktif.reduce((a, t) => a + t.total, 0);
-    const nBatal = rows.length - aktif.length;
-    nextB.disabled = tanggal >= localDate();
-    sum.replaceChildren(
-      h('div', null, h('div', { class: 'muted small' }, fmtDateLong(tanggal)), h('div', { class: 'big' }, rp(total))),
-      h('div', { class: 'muted' }, `${aktif.length} transaksi${nBatal ? ` · ${nBatal} dibatalkan` : ''}`));
-    listEl.replaceChildren(...(rows.length ? rows.map(card) : [h('p', { class: 'muted empty' }, 'Belum ada transaksi di tanggal ini.')]));
+    judulTgl.textContent = fmtDateLong(tanggal);
+    stats.replaceChildren(
+      h('div', { class: 'stat' }, h('span', { class: 'stat__label' }, 'Penjualan'), h('span', { class: 'stat__value' }, rp(total))),
+      h('div', { class: 'stat' }, h('span', { class: 'stat__label' }, 'Transaksi'), h('span', { class: 'stat__value' }, String(aktif.length))));
+    listEl.replaceChildren(...(rows.length
+      ? rows.map(kartu)
+      : [h('div', { class: 'card' }, empty('Belum ada transaksi di tanggal ini.'))]));
   }
 
   const off = onChange(load);
   load();
   return {
-    title: 'Riwayat Transaksi',
-    el: h('div', { class: 'page-riwayat' },
-      h('div', { class: 'day-nav' }, prevB, dateIn, nextB),
-      sum,
+    title: 'Riwayat transaksi',
+    el: h('div', { class: 'stack narrow' },
+      pilihan.el,
+      judulTgl,
+      stats,
       listEl,
-      h('p', { class: 'muted small foot' }, 'Hanya menampilkan transaksi dari perangkat ini. Transaksi dari semua perangkat ada di sheet “Transaksi Harian”.')),
+      h('p', { class: 't-xs t-faint' }, 'Hanya transaksi dari HP ini. Transaksi dari semua HP ada di sheet "Transaksi Harian". Ketuk kartu untuk membuka atau menutup.')),
     destroy: off,
   };
 }

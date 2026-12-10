@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Barang baru</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#17611f}a:hover{color:#0f3d14}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #f3f6f1; font-family: Roboto, system-ui, 'Segoe UI', sans-serif; color: #111811; display: flex; flex-direction: column; overflow: hidden">
+  <header style="height: 64px; flex: none; background: #ffffff; border-bottom: 1px solid #d6dbd7; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 4px; box-sizing: border-box">
+    <a href="Main.dc.html" aria-label="Kembali ke beranda" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#111811" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+    </a>
+    <h1 style="margin: 0; flex: 1; font-size: 22px; font-weight: 800">Barang baru</h1>
+  </header>
+
+  <main style="flex: 1; overflow: auto; padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 14px">
+    <label style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 16px; font-weight: 700; color: #3e4741">Nama barang <span style="color: #b3261e">*</span></span>
+      <input type="text" placeholder="contoh: Pupuk NPK 16-16-16" style="height: 52px; border: 2px solid #7d847f; border-radius: 12px; padding: 0 12px; font-size: 20px; min-width: 0">
+    </label>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 16px; font-weight: 700; color: #3e4741">Ukuran</span>
+        <input type="text" placeholder="1 Liter" style="height: 52px; border: 2px solid #7d847f; border-radius: 12px; padding: 0 12px; font-size: 20px; min-width: 0">
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 16px; font-weight: 700; color: #3e4741">Jenis</span>
+        <select style="height: 52px; border: 2px solid #7d847f; border-radius: 12px; padding: 0 10px; font-size: 20px; background: #ffffff; min-width: 0"><option>Pupuk</option><option>Racun</option><option>Benih</option><option>Pakan</option><option>Lainnya</option></select>
+      </label>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 16px; font-weight: 700; color: #3e4741">Dijual per <span style="color: #b3261e">*</span></span>
+      <div role="group" aria-label="Kemasan" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{packs}}" as="p" hint-placeholder-count="6">
+          <button type="button" onClick="{{p.pick}}" style="height: 48px; border-radius: 10px; font-size: 18px; font-weight: 700; cursor: pointer; border: 2px solid {{p.bd}}; background: {{p.bg}}; color: {{p.fg}}">{{p.label}}</button>
+        </sc-for>
+      </div>
+      <button type="button" onClick="{{pickCustom}}" style="height: 48px; border-radius: 10px; font-size: 18px; font-weight: 700; cursor: pointer; border: 2px dashed {{cBd}}; background: {{cBg}}; color: {{cFg}}">+ Satuan lain</button>
+      <sc-if value="{{isCustom}}" hint-placeholder-val="{{ false }}">
+        <label style="display: flex; flex-direction: column; gap: 6px; margin-top: 4px">
+          <span style="font-size: 16px; font-weight: 700; color: #3e4741">Tulis satuannya</span>
+          <input type="text" value="{{customVal}}" onInput="{{typeCustom}}" placeholder="contoh: lembar, meter, ikat" style="height: 52px; border: 2px solid #1f7a28; border-radius: 12px; padding: 0 12px; font-size: 20px; min-width: 0">
+          <span style="font-size: 16px; color: #3e4741">Satuan baru disimpan dan muncul sebagai pilihan untuk barang berikutnya.</span>
+        </label>
+      </sc-if>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 16px; font-weight: 700; color: #3e4741">Harga per {{packLower}}</span>
+        <input type="text" inputmode="numeric" placeholder="Rp0" style="height: 52px; border: 2px solid #7d847f; border-radius: 12px; padding: 0 12px; font-size: 20px; min-width: 0">
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 16px; font-weight: 700; color: #3e4741">Stok awal</span>
+        <input type="text" inputmode="numeric" placeholder="0 {{packLower}}" style="height: 52px; border: 2px solid #7d847f; border-radius: 12px; padding: 0 12px; font-size: 20px; min-width: 0">
+      </label>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 16px; font-weight: 700; color: #3e4741">Bisa dibeli eceran?</span>
+      <div role="group" aria-label="Bisa dibeli eceran" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 2px solid #1f7a28; border-radius: 12px; overflow: hidden">
+        <sc-for list="{{yn}}" as="o" hint-placeholder-count="2">
+          <button type="button" onClick="{{o.pick}}" style="height: 48px; border: 0; font-size: 18px; font-weight: 700; cursor: pointer; background: {{o.bg}}; color: {{o.fg}}">{{o.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <sc-if value="{{eceran}}" hint-placeholder-val="{{ true }}">
+      <section style="background: #ffffff; border: 1px solid #d6dbd7; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+        <span style="font-size: 18px; font-weight: 800">Aturan eceran</span>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+          <label style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 16px; font-weight: 700; color: #3e4741">Isi 1 {{packLower}}</span>
+            <input type="text" placeholder="50 kg" style="height: 52px; border: 2px solid #7d847f; border-radius: 12px; padding: 0 12px; font-size: 20px; min-width: 0">
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 16px; font-weight: 700; color: #3e4741">Harga per kg</span>
+            <input type="text" placeholder="Rp0" style="height: 52px; border: 2px solid #7d847f; border-radius: 12px; padding: 0 12px; font-size: 20px; min-width: 0">
+          </label>
+        </div>
+        <span style="font-size: 16px; color: #3e4741">Di kasir, barang ini muncul dengan pilihan Eceran (kg) dan {{pack}}.</span>
+      </section>
+    </sc-if>
+  </main>
+
+  <footer style="flex: none; background: #ffffff; border-top: 1px solid #d6dbd7; padding: 12px 16px 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px">
+    <a href="Main.dc.html" style="height: 56px; border: 2px solid #7d847f; border-radius: 12px; box-sizing: border-box; color: #111811; font-size: 20px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Batal</a>
+    <button type="button" style="height: 56px; border: 0; border-radius: 12px; background: #1f7a28; color: #ffffff; font-size: 20px; font-weight: 800; cursor: pointer">Simpan barang</button>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { pack: 'Karung', eceran: true, custom: 'lembar' }; }
+  renderVals() {
+    const sel = (on) => ({ bd: on ? '#1f7a28' : '#7d847f', bg: on ? '#1f7a28' : '#ffffff', fg: on ? '#ffffff' : '#111811' });
+    const packs = ['Karung', 'Jerigen', 'Dus', 'Botol', 'Bungkus', 'Slop'].map((p) => ({ label: p, pick: () => this.setState({ pack: p }), ...sel(p === this.state.pack) }));
+    const yn = [{ label: 'Ya', v: true }, { label: 'Tidak', v: false }].map((o) => ({ label: o.label, pick: () => this.setState({ eceran: o.v }), ...sel(o.v === this.state.eceran) }));
+    const isCustom = this.state.pack === '__custom';
+    const packName = isCustom ? (this.state.custom || 'satuan') : this.state.pack;
+    const c = sel(isCustom);
+    return {
+      packs, yn, eceran: this.state.eceran, pack: packName, packLower: packName.toLowerCase(),
+      isCustom, customVal: this.state.custom,
+      pickCustom: () => this.setState({ pack: '__custom' }),
+      typeCustom: (e) => this.setState({ custom: e.target.value }),
+      cBd: c.bd, cBg: c.bg, cFg: c.fg,
+    };
+  }
+}
+</script>
+</body>
+</html>

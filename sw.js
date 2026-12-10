@@ -1,20 +1,32 @@
 // Service worker: menyimpan file aplikasi agar tetap bisa dibuka tanpa internet.
 // PENTING: naikkan VERSION setiap kali file aplikasi diperbarui di hosting,
 // supaya HP mengunduh versi baru.
-// Angka ini juga tampil di Beranda ("Versi 1.1.0").
-const VERSION = '1.3.0';
-const CACHE = `jaya-tani-kasir-${VERSION}`;
+// Angka ini juga tampil di Beranda ("Versi 2.0.0").
+const VERSION = '2.0.0';
+// Salinan uji (alamat berisi "-uji/") memakai simpanan sendiri dan tidak pernah menghapus
+// simpanan aplikasi toko (semua repo GitHub Pages di satu akun berbagi simpanan browser).
+const UJI = /-uji\//.test(self.location.pathname);
+const PREFIX = UJI ? 'jaya-tani-kasir-uji-' : 'jaya-tani-kasir-';
+const CACHE = `${PREFIX}${VERSION}`;
+// Pengenal gambar untuk scan kamera (±14 MB dari internet). Disimpan terpisah dan tidak
+// dihapus saat aplikasi diperbarui, supaya tidak perlu diunduh ulang.
+const ML_CACHE = `${PREFIX}pengenal-1`;
+const ML_HOSTS = ['cdn.jsdelivr.net', 'storage.googleapis.com'];
 // Halaman utama disimpan dengan kunci './' (bukan 'index.html'), karena
 // sebagian hosting (mis. Cloudflare Pages) mengalihkan /index.html ke /.
 const PAGE = './';
 const ASSETS = [
   PAGE,
   'manifest.webmanifest',
-  'css/style.css',
+  'css/tokens.css',
+  'css/components.css',
+  'css/layout.css',
+  'js/admin.js',
   'js/app.js',
+  'js/cari.js',
   'js/db.js',
   'js/format.js',
-  'js/picker.js',
+  'js/nav.js',
   'js/printer.js',
   'js/store.js',
   'js/struk.js',
@@ -22,22 +34,24 @@ const ASSETS = [
   'js/sync.js',
   'js/ui.js',
   'js/version.js',
+  'js/scan/kamera.js',
+  'js/scan/pengenal.js',
+  'js/screens/admin.js',
+  'js/screens/barang.js',
   'js/screens/bon.js',
+  'js/screens/gaya.js',
   'js/screens/home.js',
-  'js/screens/input.js',
-  'js/screens/item-form.js',
   'js/screens/kasir.js',
   'js/screens/riwayat.js',
+  'js/screens/selesai.js',
   'js/screens/settings.js',
   'js/screens/stok.js',
-  'js/screens/update.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png',
   'icons/logo-jaya-tani.png',
-  'icons/logo-sinnu.png',
-  'js/admin.js',
+  'icons/sinnu-kredit.svg',
 ];
 
 // Jawaban hasil pengalihan (redirect) tidak boleh dipakai untuk membuka halaman:
@@ -73,7 +87,12 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((k) => k.startsWith('jaya-tani-kasir-') && k !== CACHE).map((k) => caches.delete(k)));
+      await Promise.all(
+        keys
+          .filter((k) => k.startsWith(PREFIX) && k !== CACHE && k !== ML_CACHE)
+          .filter((k) => UJI || !k.startsWith('jaya-tani-kasir-uji-'))
+          .map((k) => caches.delete(k)),
+      );
       await self.clients.claim();
     })(),
   );
@@ -84,12 +103,28 @@ self.addEventListener('message', (e) => {
   else if (e.data && e.data.type === 'version' && e.ports[0]) e.ports[0].postMessage(VERSION);
 });
 
+// Pengenal gambar: ambil dari simpanan dulu; bila belum ada, unduh lalu simpan.
+async function mlFetch(req) {
+  const cache = await caches.open(ML_CACHE);
+  const hit = await cache.match(req.url);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok && (res.type === 'cors' || res.type === 'basic')) cache.put(req.url, res.clone());
+  return res;
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // Google Apps Script tidak disimpan
-  if (url.pathname.includes('/dev/') || url.pathname.includes('/apps-script/')) return;
+  if (url.origin !== self.location.origin) {
+    // Hanya file pengenal gambar yang disimpan; Google Apps Script tidak.
+    const ml = ML_HOSTS.includes(url.hostname)
+      && (url.pathname.includes('/@mediapipe/tasks-vision@') || url.pathname.startsWith('/mediapipe-models/'));
+    if (ml) e.respondWith(mlFetch(req));
+    return;
+  }
+  if (url.pathname.includes('/dev/') || url.pathname.includes('/apps-script/') || url.pathname.includes('/docs/')) return;
 
   e.respondWith(
     (async () => {

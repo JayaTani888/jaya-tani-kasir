@@ -1,6 +1,6 @@
-// Tombol "Cetak struk" dan "Bagikan struk" yang dipakai di Kasir dan Riwayat.
+// Cetak dan bagikan struk, serta chip status printer di bilah atas.
 
-import { h, icon, toast } from './ui.js';
+import { h, icon, toast, chipStatus } from './ui.js';
 import { printStruk, printerMode, onPrinter, printerStatus } from './printer.js';
 import { strukText } from './struk.js';
 
@@ -12,10 +12,9 @@ export async function cetak(trx, btn) {
     return true;
   } catch (e) {
     console.warn(e);
-    const toSettings = e.code === 'notConnected' || e.code === 'nobt';
-    toast(toSettings
-      ? h('span', { class: 'toast-row' }, h('span', null, e.message),
-        h('a', { class: 'toast-btn', href: '#/pengaturan' }, icon('settings', 16), 'Pengaturan'))
+    const keSetelan = e.code === 'notConnected' || e.code === 'nobt';
+    toast(keSetelan
+      ? h('span', { class: 'toast__text' }, e.message, ' ', h('a', { class: 'toast__btn', href: '#/pengaturan' }, 'Buka Pengaturan'))
       : e.message || String(e), 'err', 7000);
     return false;
   } finally {
@@ -23,7 +22,7 @@ export async function cetak(trx, btn) {
   }
 }
 
-/** Bagikan struk sebagai teks (WhatsApp, dll.). Nomor telp pelanggan bon dipakai bila ada. */
+/** Bagikan struk sebagai teks (WhatsApp). Nomor telp pelanggan bon dipakai bila ada. */
 export async function bagikan(trx) {
   const text = '```\n' + strukText(trx) + '\n```';
   const telp = String(trx.bon?.telp || '').replace(/\D/g, '');
@@ -39,31 +38,29 @@ export async function bagikan(trx) {
   window.open(`https://wa.me/${nomor}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
 }
 
-/** Dua tombol kecil: Cetak struk + Bagikan. */
-export function strukButtons(trx) {
-  const pBtn = h('button', { type: 'button', class: 'btn btn-print btn-sm' }, icon('printer', 18), 'Cetak struk');
-  pBtn.addEventListener('click', () => cetak(trx, pBtn));
-  const sBtn = h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => bagikan(trx) }, icon('share', 18), trx.bon?.telp ? 'Kirim ke WA pelanggan' : 'Bagikan struk');
-  return h('div', { class: 'struk-btns' }, pBtn, sBtn);
-}
-
-const STATUS_TEXT = {
-  connected: 'Printer tersambung',
-  connecting: 'Menyambungkan printer…',
-  disconnected: 'Printer tidak terjangkau',
-  none: 'Printer belum disambungkan',
-  perluSambung: 'Sambungkan printer lagi',
-  rawbt: 'Cetak lewat RawBT',
+const TEKS = {
+  connected: ['Siap', 'ok'],
+  connecting: ['Menyambung…', 'warn'],
+  disconnected: ['Belum siap', 'error'],
+  perluSambung: ['Belum siap', 'error'],
+  none: ['Belum siap', 'error'],
+  rawbt: ['RawBT', 'ok'],
 };
 
-/** Penanda kecil status printer (dipakai di Kasir). Ketuk → Pengaturan. */
+/** Chip printer di bilah atas (Kasir). Tidak tampil bila printer belum pernah diatur. */
 export function printerChip() {
-  const el = h('a', { class: 'printer-chip', href: '#/pengaturan', title: 'Atur printer di Pengaturan' });
+  const wrap = h('span');
   const render = (s = printerStatus()) => {
-    el.className = `printer-chip ${s.status}`;
-    el.replaceChildren(icon('printer', 16), h('span', null, STATUS_TEXT[s.status] || ''));
+    if (s.status === 'none') {
+      wrap.replaceChildren();
+      return;
+    }
+    const [text, tone] = TEKS[s.status] || TEKS.none;
+    wrap.replaceChildren(chipStatus({ text, tone, iconName: 'printer', compact: true, href: '#/pengaturan', title: 'Printer struk' }));
   };
   render();
   const off = onPrinter(render);
-  return { el, destroy: off };
+  return { el: wrap, destroy: off };
 }
+
+export { icon };

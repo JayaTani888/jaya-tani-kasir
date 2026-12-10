@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>PIN admin</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#17611f}a:hover{color:#0f3d14}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: rgba(15, 20, 17, 0.45); font-family: Roboto, system-ui, 'Segoe UI', sans-serif; color: #111811; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden">
+  <section role="dialog" aria-label="Masukkan PIN admin" style="background: #ffffff; border-radius: 20px 20px 0 0; padding: 18px 16px 20px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 22px; font-weight: 800">Masukkan PIN admin</span>
+        <span style="font-size: 18px; color: #3e4741">Untuk: batalkan transaksi 21.30</span>
+      </div>
+      <a href="Riwayat.dc.html" aria-label="Tutup" style="width: 44px; height: 44px; flex: none; background: #eef0ee; border-radius: 50%; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111811" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </a>
+    </div>
+
+    <div role="group" aria-label="Siapa" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 2px solid #1f7a28; border-radius: 12px; overflow: hidden">
+      <sc-for list="{{roles}}" as="r" hint-placeholder-count="2">
+        <button type="button" onClick="{{r.pick}}" style="height: 48px; border: 0; font-size: 18px; font-weight: 700; cursor: pointer; background: {{r.bg}}; color: {{r.fg}}">{{r.label}}</button>
+      </sc-for>
+    </div>
+
+    <div aria-live="polite" style="display: flex; justify-content: center; gap: 14px; padding: 6px 0">
+      <sc-for list="{{dots}}" as="d" hint-placeholder-count="6">
+        <span style="width: 22px; height: 22px; border-radius: 50%; border: 3px solid #1f7a28; box-sizing: border-box; background: {{d.bg}}"></span>
+      </sc-for>
+    </div>
+    <span style="text-align: center; font-size: 18px; font-weight: 700; min-height: 24px; color: {{msgColor}}">{{msg}}</span>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{keys}}" as="k" hint-placeholder-count="12">
+        <button type="button" onClick="{{k.press}}" aria-label="{{k.aria}}" style="height: 62px; border: 0; border-radius: 12px; font-size: 28px; font-weight: 700; cursor: pointer; background: {{k.bg}}; color: #111811; visibility: {{k.vis}}">{{k.label}}</button>
+      </sc-for>
+    </div>
+
+    <a href="Riwayat.dc.html" style="height: 56px; border-radius: 14px; font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-decoration: none; background: {{goBg}}; color: {{goFg}}">Lanjutkan</a>
+    <span style="font-size: 16px; color: #3e4741; text-align: center">Perubahan dicatat di Sheets bersama nama admin dan waktunya.</span>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { pin: '', role: 'user' }; }
+  renderVals() {
+    const pin = this.state.pin;
+    const full = pin.length === 6;
+    const roles = [{ id: 'user', label: 'adm. user' }, { id: 'dev', label: 'adm. dev' }].map((r) => {
+      const on = r.id === this.state.role;
+      return { label: r.label, pick: () => this.setState({ role: r.id }), bg: on ? '#1f7a28' : '#ffffff', fg: on ? '#ffffff' : '#17611f' };
+    });
+    const dots = [0, 1, 2, 3, 4, 5].map((i) => ({ bg: i < pin.length ? '#1f7a28' : '#ffffff' }));
+    const labels = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
+    const keys = labels.map((l) => {
+      if (l === '') return { label: '', aria: 'kosong', bg: '#ffffff', vis: 'hidden', press: () => {} };
+      if (l === '⌫') return { label: '⌫', aria: 'Hapus satu angka', bg: '#eef0ee', vis: 'visible', press: () => this.setState({ pin: pin.slice(0, -1) }) };
+      return { label: l, aria: 'Angka ' + l, bg: '#eef0ee', vis: 'visible', press: () => { if (pin.length < 6) this.setState({ pin: pin + l }); } };
+    });
+    return {
+      roles, dots, keys,
+      msg: full ? 'PIN diterima' : 'Ketik 6 angka',
+      msgColor: full ? '#17611f' : '#3e4741',
+      goBg: full ? '#1f7a28' : '#d6dbd7',
+      goFg: full ? '#ffffff' : '#4f5852',
+    };
+  }
+}
+</script>
+</body>
+</html>

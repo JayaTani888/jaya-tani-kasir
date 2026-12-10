@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Komponen dan token Jaya Tani Kasir</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#17611f}a:hover{color:#0f3d14}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 920px; height: 1320px; box-sizing: border-box; background: #ffffff; font-family: Roboto, system-ui, 'Segoe UI', sans-serif; color: #111811; padding: 40px; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <h1 style="margin: 0; font-size: 32px; font-weight: 800">Komponen dan token</h1>
+    <p style="margin: 0; font-size: 18px; line-height: 1.45; color: #3e4741; max-width: 720px">Semua layar disusun dari bagian-bagian di bawah ini. Warna dan ukuran huruf di luar daftar ini tidak dipakai. Isi halaman inilah yang nanti ditulis ke DESIGN.md.</p>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: start">
+    <div style="display: flex; flex-direction: column; gap: 28px">
+      <section style="display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 800">Warna</h2>
+        <sc-for list="{{colors}}" as="c" hint-placeholder-count="11">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span style="width: 40px; height: 40px; border-radius: 8px; border: 1px solid #d6dbd7; flex: none; background: {{c.hex}}"></span>
+            <div style="display: flex; flex-direction: column; gap: 1px; min-width: 0">
+              <span style="font-size: 16px; font-weight: 700">{{c.name}} <span style="font-weight: 500; color: #4f5852">{{c.hex}}</span></span>
+              <span style="font-size: 14px; color: #3e4741">{{c.use}}</span>
+            </div>
+          </div>
+        </sc-for>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 800">Ukuran huruf (8 tingkat)</h2>
+        <sc-for list="{{types}}" as="t" hint-placeholder-count="8">
+          <div style="display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid #e3e8e3; padding-bottom: 6px">
+            <span style="width: 44px; flex: none; font-size: 14px; font-weight: 700; color: #4f5852">{{t.px}}</span>
+            <span style="font-weight: 700; line-height: 1.2; font-size: {{t.size}}">{{t.use}}</span>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 28px">
+      <section style="display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 800">Tombol</h2>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+          <button type="button" style="height: 56px; border: 0; border-radius: 12px; background: #1f7a28; color: #ffffff; font-size: 20px; font-weight: 800">Utama</button>
+          <button type="button" style="height: 56px; border: 2px solid #7d847f; border-radius: 12px; background: #ffffff; color: #111811; font-size: 20px; font-weight: 700">Batal</button>
+          <button type="button" style="height: 56px; border: 0; border-radius: 12px; background: #9a4a07; color: #ffffff; font-size: 20px; font-weight: 800">Simpan bon</button>
+          <button type="button" style="height: 56px; border: 2px solid #b3261e; border-radius: 12px; background: #ffffff; color: #b3261e; font-size: 20px; font-weight: 800">Hapus</button>
+        </div>
+        <p style="margin: 0; font-size: 16px; line-height: 1.45; color: #3e4741">Satu tombol utama per layar. Batal selalu netral; merah hanya untuk aksi yang menghapus atau membatalkan data.</p>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 800">Pilihan salah satu</h2>
+        <div role="group" aria-label="Contoh pilihan" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 2px solid #1f7a28; border-radius: 12px; overflow: hidden">
+          <button type="button" style="height: 48px; border: 0; background: #1f7a28; color: #ffffff; font-size: 18px; font-weight: 700">Ya</button>
+          <button type="button" style="height: 48px; border: 0; background: #ffffff; color: #17611f; font-size: 18px; font-weight: 700">Tidak</button>
+        </div>
+        <p style="margin: 0; font-size: 16px; line-height: 1.45; color: #3e4741">Mengganti kotak centang untuk Ya/Tidak, Eceran/Karung, Uang pas/Bon, dan Ukuran tampilan. Kotak centang hanya untuk pilihan yang boleh lebih dari satu.</p>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 800">Isian</h2>
+        <label style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 16px; font-weight: 700; color: #3e4741">Nama barang</span>
+          <input type="text" placeholder="contoh: AJI BASS 1 Liter" style="height: 56px; border: 2px solid #7d847f; border-radius: 12px; padding: 0 12px; font-size: 20px; font-family: inherit">
+          <span style="font-size: 16px; color: #3e4741">Petunjuk ditaruh di bawah isian, bukan di dalam label.</span>
+        </label>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 800">Status</h2>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <span style="display: inline-flex; align-items: center; gap: 6px; background: #e6f2e3; color: #17611f; font-size: 16px; font-weight: 700; padding: 7px 12px; border-radius: 999px"><span style="width: 9px; height: 9px; border-radius: 50%; background: #1f7a28; display: inline-block"></span>Tersinkron</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; background: #fff1e0; color: #8a3f06; font-size: 16px; font-weight: 700; padding: 7px 12px; border-radius: 999px"><span style="width: 9px; height: 9px; border-radius: 50%; background: #9a4a07; display: inline-block"></span>Offline · 3 menunggu</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; background: #fbe9e7; color: #8c1d18; font-size: 16px; font-weight: 700; padding: 7px 12px; border-radius: 999px"><span style="width: 9px; height: 9px; border-radius: 50%; background: #b3261e; display: inline-block"></span>Printer belum siap</span>
+        </div>
+        <p style="margin: 0; font-size: 16px; line-height: 1.45; color: #3e4741">Satu bentuk untuk semua status, selalu di bilah atas.</p>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 10px; background: #f3f6f1; border-radius: 14px; padding: 18px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 800">Aturan menaruh fitur baru</h2>
+        <ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 16px; line-height: 1.45">
+          <li>Dipakai saat melayani pembeli: masuk ke layar Kasir.</li>
+          <li>Mengelola data barang: baris baru di grup Kelola barang.</li>
+          <li>Setelan atau hal teknis: di Pengaturan, bagian admin dengan PIN.</li>
+          <li>Beranda: satu tombol Kasir besar, sisanya baris menu.</li>
+          <li>Target ketuk minimal 48 px; 14 px hanya untuk catatan kaki.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":920,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      colors: [
+        { name: 'aksi-utama', hex: '#1f7a28', use: 'Tombol utama, pilihan aktif. Tulisan putih 5,4:1' },
+        { name: 'aksi-tekan', hex: '#17611f', use: 'Saat ditekan, tulisan dan ikon hijau' },
+        { name: 'hijau-muda', hex: '#e6f2e3', use: 'Latar ikon, status baik, kotak kembalian' },
+        { name: 'latar', hex: '#f3f6f1', use: 'Latar halaman' },
+        { name: 'permukaan', hex: '#ffffff', use: 'Kartu, bilah atas, bilah bawah' },
+        { name: 'teks', hex: '#111811', use: 'Semua teks dan angka' },
+        { name: 'teks-pelan', hex: '#3e4741', use: 'Keterangan dan label isian' },
+        { name: 'garis-isian', hex: '#7d847f', use: 'Tepi isian dan tombol sekunder' },
+        { name: 'garis-halus', hex: '#d6dbd7', use: 'Pemisah kartu dan baris' },
+        { name: 'bon', hex: '#9a4a07', use: 'Bon, uang kurang, status offline' },
+        { name: 'bon-muda', hex: '#fff1e0', use: 'Latar penanda bon' },
+        { name: 'bahaya', hex: '#b3261e', use: 'Hapus, batalkan, kosongkan' },
+      ],
+      types: [
+        { px: '32', size: '32px', use: 'Total' },
+        { px: '28', size: '28px', use: 'Kembalian, Kasir' },
+        { px: '24', size: '24px', use: 'Jumlah barang' },
+        { px: '22', size: '22px', use: 'Judul layar, nama barang' },
+        { px: '20', size: '20px', use: 'Isian, tombol, menu' },
+        { px: '18', size: '18px', use: 'Teks biasa, keterangan' },
+        { px: '16', size: '16px', use: 'Label isian, status' },
+        { px: '14', size: '14px', use: 'Catatan kaki saja' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

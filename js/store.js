@@ -10,7 +10,7 @@
 import * as db from './db.js';
 import { round, norm, fullName, fmtNum, localDate, stockUnit, metricLabel, variantTag } from './format.js';
 
-export const state = { items: new Map(), outbox: [], meta: {} };
+export const state = { items: new Map(), outbox: [], meta: {}, fotos: new Map() };
 
 const listeners = new Set();
 export function onChange(fn) {
@@ -47,8 +47,9 @@ function randomCode(n) {
 }
 
 export async function init() {
-  const [items, outbox, meta] = await Promise.all([db.getAll('items'), db.getAll('outbox'), db.getAll('meta')]);
+  const [items, outbox, meta, fotos] = await Promise.all([db.getAll('items'), db.getAll('outbox'), db.getAll('meta'), db.getAll('fotos')]);
   items.forEach((it) => state.items.set(it.id, it));
+  fotos.forEach((f) => state.fotos.set(f.id, f));
   state.outbox = outbox.sort((a, b) => a.seq - b.seq);
   meta.forEach((m) => { state.meta[m.key] = m.value; });
   if (!state.meta.deviceId) {
@@ -110,9 +111,13 @@ export function getStok(it) {
   return round(s, 6);
 }
 
+/** Stok hampir habis: sisa ≤ 2 kemasan (atau ≤ 2 satuan untuk barang tanpa kemasan). */
+export const BATAS_STOK_MENIPIS = 2;
+export const stokMenipis = (it) => getStok(it) <= BATAS_STOK_MENIPIS + 1e-9;
+
 const ITEM_FIELDS = [
   'id', 'tipe', 'nama', 'berkemasan', 'kemasan', 'beratVolume', 'satuan', 'hargaKemasan', 'bisaEcer',
-  'hargaEcer', 'isiEcer', 'bentukEcer', 'harga', 'ukuran', 'dihapus', 'updatedAt', 'deviceId',
+  'hargaEcer', 'isiEcer', 'bentukEcer', 'harga', 'ukuran', 'dihapus', 'dihapusOleh', 'updatedAt', 'deviceId',
 ];
 function wireItem(it) {
   const o = {};
@@ -161,11 +166,12 @@ export function saveItem(data) {
   });
 }
 
-export function deleteItem(id) {
-  return saveItem({ id, dihapus: true });
+/** Hapus barang (hanya ditandai). by: 'dev' | 'user' (admin yang membuka PIN). */
+export function deleteItem(id, by = null) {
+  return saveItem({ id, dihapus: true, dihapusOleh: by ? peranLabel(by) : null });
 }
 
-function mutasiOp(src, { jenis, delta, ket, trxId = null }, now = Date.now()) {
+function mutasiOp(src, { jenis, delta, ket, trxId = null, oleh = null, alasan = null }, now = Date.now()) {
   return {
     opId: uuid(),
     type: 'mutasi',
@@ -183,14 +189,16 @@ function mutasiOp(src, { jenis, delta, ket, trxId = null }, now = Date.now()) {
       deviceId: state.meta.deviceId,
       deviceCode: state.meta.deviceCode,
       trxId,
+      oleh: oleh ? peranLabel(oleh) : '',
+      alasan: alasan || '',
     },
   };
 }
 
-/** jenis: 'tambah' | 'koreksi'. delta dalam satuan dasar stok. */
-export function changeStock(item, { jenis, delta, ket }) {
+/** jenis: 'tambah' | 'koreksi' | 'awal'. delta dalam satuan dasar stok. oleh: admin (koreksi). */
+export function changeStock(item, { jenis, delta, ket, oleh = null, alasan = null }) {
   return exclusive(async () => {
-    const op = mutasiOp(item, { jenis, delta, ket });
+    const op = mutasiOp(item, { jenis, delta, ket, oleh, alasan });
     await db.tx(['outbox'], (t) => queueOps(t, [op]));
     state.outbox.push(op);
     emit();
@@ -252,6 +260,10 @@ export function saveTransaksi(lines, bayar, bon = null) {
 
 export function getTransaksiByDate(tanggal) {
   return db.getAllByIndex('transactions', 'tanggal', tanggal);
+}
+
+export function getTransaksi(id) {
+  return db.get('transactions', id);
 }
 
 // ---- Catatan bon ----
@@ -393,6 +405,123 @@ export function bayarBon(bon, jumlah) {
   });
 }
 
+/**
+ * Bon dikelompokkan per pelanggan (nama sama, huruf besar/kecil diabaikan).
+ * Hasil: [{ key, nama, telp, bons (lama→baru), sisa, jumlahBon, terakhir }].
+ */
+export function pelangganList({ lunas = false } = {}) {
+  const groups = new Map();
+  for (const b of bonList()) {
+    if (lunas ? b.sisa > 0 : b.sisa <= 0) continue;
+    const key = norm(b.nama);
+    let g = groups.get(key);
+    if (!g) {
+      g = { key, nama: b.nama, telp: '', bons: [], sisa: 0, terakhir: 0 };
+      groups.set(key, g);
+    }
+    g.bons.push(b);
+    g.sisa += b.sisa;
+    if (b.waktu >= g.terakhir) {
+      g.terakhir = b.waktu;
+      g.nama = b.nama;
+    }
+    if (!g.telp && b.telp) g.telp = b.telp;
+  }
+  return [...groups.values()]
+    .map((g) => ({ ...g, bons: g.bons.sort((a, b) => a.waktu - b.waktu), jumlahBon: g.bons.length }))
+    .sort((a, b) => b.sisa - a.sisa || b.terakhir - a.terakhir);
+}
+
+/** Pelanggan lama (untuk saran nama di Kasir): nama + telp terakhir. */
+export function pelangganLama() {
+  const map = new Map();
+  for (const b of bonList()) {
+    const key = norm(b.nama);
+    if (!map.has(key)) map.set(key, { nama: b.nama, telp: b.telp || '' });
+    else if (!map.get(key).telp && b.telp) map.get(key).telp = b.telp;
+  }
+  return [...map.values()];
+}
+
+/**
+ * Pembayaran seorang pelanggan dibagi ke bon-bonnya, mulai dari yang paling lama.
+ * Hasil: daftar { bon, jumlah } yang dicatat.
+ */
+export function bayarPelanggan(pelanggan, jumlah) {
+  return exclusive(async () => {
+    let sisa = Math.round(jumlah);
+    const now = Date.now();
+    const ops = [];
+    const alokasi = [];
+    for (const b of pelanggan.bons) {
+      if (sisa <= 0) break;
+      if (b.sisa <= 0) continue;
+      const bayar = Math.min(sisa, b.sisa);
+      sisa -= bayar;
+      alokasi.push({ bon: b, jumlah: bayar });
+      ops.push({
+        opId: uuid(),
+        type: 'bayarBon',
+        createdAt: now,
+        data: {
+          id: uuid(), bonId: b.id, trxId: b.trxId, noTrx: b.noTrx, nama: b.nama,
+          jumlah: bayar, waktu: now, deviceId: state.meta.deviceId, deviceCode: state.meta.deviceCode,
+        },
+      });
+    }
+    if (!ops.length) return [];
+    await db.tx(['outbox'], (t) => queueOps(t, ops));
+    state.outbox.push(...ops);
+    emit();
+    return alokasi;
+  });
+}
+
+// ---- Foto barang untuk scan kamera ----
+// Yang disimpan: "sidik gambar" (deretan angka dari pengenal gambar) + gambar kecil 96 px.
+
+export const fotoList = () => [...state.fotos.values()].filter((f) => !f.dihapus);
+export const fotosBarang = (itemId) => fotoList().filter((f) => f.itemId === itemId).sort((a, b) => a.waktu - b.waktu);
+export const MAKS_FOTO_PER_BARANG = 5;
+
+/** Simpan foto/sidik gambar untuk sebuah barang; foto terlama dibuang bila lebih dari 5. */
+export function addFoto(itemId, { emb, thumb, model }) {
+  return exclusive(async () => {
+    const it = state.items.get(itemId);
+    const now = Date.now();
+    const foto = { id: uuid(), itemId, nama: it ? fullName(it) : '', emb, thumb, model, waktu: now, deviceCode: state.meta.deviceCode };
+    const ops = [{ opId: uuid(), type: 'foto', createdAt: now, data: { ...foto } }];
+    const lama = fotosBarang(itemId);
+    const buang = lama.slice(0, Math.max(0, lama.length + 1 - MAKS_FOTO_PER_BARANG));
+    buang.forEach((f) => ops.push({ opId: uuid(), type: 'hapusFoto', createdAt: now, data: { id: f.id, itemId } }));
+    await db.tx(['fotos', 'outbox'], (t) => {
+      t.put('fotos', foto);
+      buang.forEach((f) => t.del('fotos', f.id));
+      queueOps(t, ops);
+    });
+    state.fotos.set(foto.id, foto);
+    buang.forEach((f) => state.fotos.delete(f.id));
+    state.outbox.push(...ops);
+    emit();
+    return foto;
+  });
+}
+
+export function hapusFoto(id) {
+  return exclusive(async () => {
+    const f = state.fotos.get(id);
+    if (!f) return;
+    const op = { opId: uuid(), type: 'hapusFoto', createdAt: Date.now(), data: { id, itemId: f.itemId } };
+    await db.tx(['fotos', 'outbox'], (t) => {
+      t.del('fotos', id);
+      queueOps(t, [op]);
+    });
+    state.fotos.delete(id);
+    state.outbox.push(op);
+    emit();
+  });
+}
+
 function normalizeServerItem(s) {
   const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
   const str = (v) => (v == null ? '' : String(v));
@@ -407,11 +536,6 @@ function normalizeServerItem(s) {
   };
 }
 
-/**
- * Terapkan balasan server: buang operasi yang sudah diterima dari antrean,
- * lalu ganti data barang dengan versi server (kecuali yang masih punya
- * perubahan lokal yang belum terkirim).
- */
 function normalizeServerBon(s) {
   const n = (v) => (v === '' || v == null || isNaN(Number(v)) ? 0 : Number(v));
   return {
@@ -422,8 +546,42 @@ function normalizeServerBon(s) {
   };
 }
 
-export function applySync(appliedIds, serverItems, serverBons = null, serverPins = null) {
+/** Terapkan foto barang dari server (hanya yang berubah sejak sinkron terakhir). */
+async function applyFotos(res) {
+  const masuk = Array.isArray(res.fotos) ? res.fotos : [];
+  const hapus = Array.isArray(res.fotoHapus) ? res.fotoHapus : [];
+  const pendingHapus = new Set(state.outbox.filter((o) => o.type === 'hapusFoto').map((o) => o.data.id));
+  const simpan = masuk
+    .filter((f) => f && f.id && f.itemId && f.emb && !pendingHapus.has(f.id))
+    .map((f) => ({ id: String(f.id), itemId: String(f.itemId), nama: String(f.nama || ''), emb: String(f.emb), thumb: String(f.thumb || ''), model: String(f.model || ''), waktu: Number(f.waktu) || 0, deviceCode: String(f.deviceCode || '') }));
+  if (simpan.length || hapus.length) {
+    await db.tx(['fotos'], (t) => {
+      simpan.forEach((f) => t.put('fotos', f));
+      hapus.forEach((id) => t.del('fotos', String(id)));
+    });
+    simpan.forEach((f) => state.fotos.set(f.id, f));
+    hapus.forEach((id) => state.fotos.delete(String(id)));
+  }
+  if (res.fotoNow) await setMeta('fotoSince', Number(res.fotoNow));
+}
+
+/**
+ * Terapkan balasan server: buang operasi yang sudah diterima dari antrean,
+ * lalu ganti data barang dengan versi server (kecuali yang masih punya
+ * perubahan lokal yang belum terkirim). res: balasan aksi 'sync'.
+ */
+export function applySync(res) {
+  const appliedIds = res.applied || [];
+  const serverItems = res.items || [];
+  const serverBons = res.bons;
+  const serverPins = res.pins;
   return exclusive(async () => {
+    await applyFotos(res);
+    if (res.ai && typeof res.ai === 'object') {
+      const ai = { aktif: !!res.ai.aktif, model: String(res.ai.model || '') };
+      state.meta.ai = ai;
+      await db.tx(['meta'], (t) => { t.put('meta', { key: 'ai', value: ai }); });
+    }
     if (Array.isArray(serverBons)) {
       const bons = serverBons.map(normalizeServerBon).filter((b) => b.id);
       state.meta.bons = bons;

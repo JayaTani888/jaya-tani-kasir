@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Update stok</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#17611f}a:hover{color:#0f3d14}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #f3f6f1; font-family: Roboto, system-ui, 'Segoe UI', sans-serif; color: #111811; display: flex; flex-direction: column; overflow: hidden">
+  <header style="height: 64px; flex: none; background: #ffffff; border-bottom: 1px solid #d6dbd7; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 4px; box-sizing: border-box">
+    <a href="Main.dc.html" aria-label="Kembali ke beranda" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#111811" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+    </a>
+    <h1 style="margin: 0; flex: 1; font-size: 22px; font-weight: 800">Update stok</h1>
+  </header>
+
+  <main style="flex: 1; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px">
+    <label style="display: flex; align-items: center; gap: 8px; height: 56px; background: #ffffff; border: 2px solid #7d847f; border-radius: 12px; padding: 0 12px; box-sizing: border-box">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3e4741" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <input type="text" aria-label="Cari barang" value="npk" style="flex: 1; min-width: 0; border: 0; outline: none; font-size: 20px; background: transparent; color: #111811">
+    </label>
+
+    <section style="background: #ffffff; border: 2px solid #1f7a28; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 22px; font-weight: 800">Pupuk NPK 16-16-16</span>
+        <span style="font-size: 18px; color: #3e4741">Stok sekarang: <b style="color: #111811">6 karung · 14 kg</b></span>
+      </div>
+
+      <div role="group" aria-label="Jenis perubahan" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 2px solid #1f7a28; border-radius: 12px; overflow: hidden">
+        <sc-for list="{{modes}}" as="m" hint-placeholder-count="2">
+          <button type="button" onClick="{{m.pick}}" style="height: 50px; border: 0; font-size: 18px; font-weight: 700; cursor: pointer; background: {{m.bg}}; color: {{m.fg}}">{{m.label}}</button>
+        </sc-for>
+      </div>
+
+      <sc-if value="{{isMasuk}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <span style="font-size: 16px; font-weight: 700; color: #3e4741">Berapa yang datang?</span>
+          <div style="display: flex; align-items: center; gap: 8px">
+            <button type="button" aria-label="Kurangi" style="width: 56px; height: 56px; border: 2px solid #7d847f; border-radius: 12px; background: #ffffff; font-size: 28px; font-weight: 700">−</button>
+            <span style="flex: 1; height: 56px; border: 2px solid #7d847f; border-radius: 12px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 24px; font-weight: 800">10<span style="font-size: 18px; font-weight: 600; color: #3e4741">karung</span></span>
+            <button type="button" aria-label="Tambah" style="width: 56px; height: 56px; border: 2px solid #7d847f; border-radius: 12px; background: #ffffff; font-size: 28px; font-weight: 700">+</button>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; background: #e6f2e3; border-radius: 12px; padding: 10px 14px">
+            <span style="font-size: 18px; font-weight: 700; color: #17611f">Stok jadi</span>
+            <span style="font-size: 22px; font-weight: 900">16 karung · 14 kg</span>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isKoreksi}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <label style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 16px; font-weight: 700; color: #3e4741">Jumlah sebenarnya di rak</span>
+            <span style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+              <input type="text" value="5" aria-label="Karung" style="height: 52px; border: 2px solid #7d847f; border-radius: 12px; padding: 0 12px; font-size: 20px; min-width: 0">
+              <input type="text" value="20" aria-label="Kg" style="height: 52px; border: 2px solid #7d847f; border-radius: 12px; padding: 0 12px; font-size: 20px; min-width: 0">
+            </span>
+            <span style="font-size: 16px; color: #3e4741">Kiri: karung · kanan: kg eceran</span>
+          </label>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 16px; font-weight: 700; color: #3e4741">Alasan</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px">
+              <button type="button" style="height: 44px; padding: 0 14px; border: 2px solid #1f7a28; border-radius: 999px; background: #e6f2e3; color: #0f3d14; font-size: 16px; font-weight: 700">Salah hitung</button>
+              <button type="button" style="height: 44px; padding: 0 14px; border: 2px solid #7d847f; border-radius: 999px; background: #ffffff; color: #111811; font-size: 16px; font-weight: 700">Rusak</button>
+              <button type="button" style="height: 44px; padding: 0 14px; border: 2px solid #7d847f; border-radius: 999px; background: #ffffff; color: #111811; font-size: 16px; font-weight: 700">Hilang</button>
+            </div>
+          </div>
+          <span style="display: flex; gap: 8px; align-items: center; font-size: 16px; color: #3e4741">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3e4741" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Koreksi butuh PIN admin
+          </span>
+        </div>
+      </sc-if>
+    </section>
+  </main>
+
+  <footer style="flex: none; background: #ffffff; border-top: 1px solid #d6dbd7; padding: 12px 16px 16px">
+    <a href="{{nextHref}}" style="height: 58px; border-radius: 14px; background: #1f7a28; color: #ffffff; font-size: 21px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-decoration: none">{{doneLabel}}</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mode: 'masuk' }; }
+  renderVals() {
+    const mode = this.state.mode;
+    const modes = [{ id: 'masuk', label: 'Barang masuk' }, { id: 'koreksi', label: 'Koreksi' }].map((m) => {
+      const on = m.id === mode;
+      return { label: m.label, pick: () => this.setState({ mode: m.id }), bg: on ? '#1f7a28' : '#ffffff', fg: on ? '#ffffff' : '#17611f' };
+    });
+    return {
+      modes,
+      isMasuk: mode === 'masuk',
+      isKoreksi: mode === 'koreksi',
+      doneLabel: mode === 'masuk' ? 'Simpan · tambah 10 karung' : 'Simpan koreksi',
+      nextHref: mode === 'masuk' ? 'Main.dc.html' : 'PinAdmin.dc.html',
+    };
+  }
+}
+</script>
+</body>
+</html>

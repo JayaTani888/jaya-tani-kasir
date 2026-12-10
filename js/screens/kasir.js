@@ -1,182 +1,244 @@
-// Layar Kasir: pilih barang → jumlah → Tambah ke daftar belanja → Selesai.
+// Layar Kasir (DESIGN.md bagian 6, mockup Kasir.dc.html).
+// Cari barang (atau kamera) → kartu barang → Tambah ke belanja → pilih cara bayar → Selesai.
 
-import { h, icon, textField, combobox, choice, toast, modal, confirmDialog, stokNode } from '../ui.js';
-import { itemPicker } from '../picker.js';
-import { state, setMeta, getStok, saveTransaksi, onChange, itemName, bonList } from '../store.js';
-import { rp, fmtNum, round, norm, variantLabel, priceLabel } from '../format.js';
+import {
+  h, icon, nid, searchBox, segmented, stepper, field, choiceGrid, keypad, summary, empty,
+  sheet, confirmSheet, toast, trackBar,
+} from '../ui.js';
+import { state, setMeta, getStok, saveTransaksi, onChange, itemName, pelangganLama } from '../store.js';
+import { rp, fmtNum, round, norm, variantLabel, satuan, kapital, stokText } from '../format.js';
 import { scheduleSync } from '../sync.js';
-import { strukButtons, cetak, printerChip } from '../struk-ui.js';
+import { cariBarang, barisBarang } from '../cari.js';
 
-const unitOf = (it, mode) => (mode === 'kemasan' ? it.kemasan : mode === 'ecer' ? it.bentukEcer : it.ukuran) || '';
+const unitOf = (it, mode) => satuan((mode === 'kemasan' ? it.kemasan : mode === 'ecer' ? it.bentukEcer : it.ukuran) || '');
 const priceOf = (it, mode) => Number(mode === 'kemasan' ? it.hargaKemasan : mode === 'ecer' ? it.hargaEcer : it.harga) || 0;
 const baseQty = (mode, qty, isi) => (mode === 'ecer' ? qty / isi : qty);
-// "AMIFOS 5 Liter" (tanpa kemasan; satuannya sudah terlihat di baris "5 Jerigen × …").
-const lineName = (l) => {
-  const it = state.items.get(l.itemId);
-  if (it) return itemName(it);
-  return l.label || l.nama + (l.berkemasan && l.variant ? ` (${l.variant})` : '');
-};
+const modesOf = (it) => (it.berkemasan ? (it.bisaEcer ? ['ecer', 'kemasan'] : ['kemasan']) : ['ukuran']);
 
 export function KasirScreen() {
-  // Daftar belanja disimpan di perangkat, jadi tidak hilang bila aplikasi tertutup / listrik padam.
+  // Daftar belanja disimpan di HP, jadi tidak hilang bila aplikasi tertutup atau listrik padam.
   let cart = { lines: [] };
   try {
     cart = JSON.parse(JSON.stringify(state.meta.cart || { lines: [] }));
   } catch { /* abaikan */ }
   if (!Array.isArray(cart.lines)) cart = { lines: [] };
 
-  let item = null;
-  let modeChoice = null;
-  let qty = null;
-  let unitEl = null;
-  let priceF = null;
-  let priceUnitEl = null;
-  let priceRow = null;
-  let priceBtn = null;
-  let preview = null;
-  let infoEl = null;
+  const lineName = (l) => {
+    const it = state.items.get(l.itemId);
+    return it ? itemName(it) : l.label || l.nama;
+  };
+  const cartTotal = () => cart.lines.reduce((a, l) => a + l.subtotal, 0);
+  const saveCart = () => setMeta('cart', cart).catch((e) => console.error(e));
 
-  const detail = h('div', { class: 'kasir-detail' });
-  const picker = itemPicker({
-    withTipe: false,
-    onPick: (it) => {
-      item = it;
-      renderDetail();
+  // ---------- Cari barang ----------
+  const results = h('div', { class: 'card card--flush list results', hidden: true });
+  const cari = searchBox({
+    placeholder: 'contoh: npk 1',
+    label: 'Cari barang',
+    onInput: renderResults,
+    onEnter: (q) => {
+      const first = cariBarang(q)[0];
+      if (first) pick(first);
     },
+    onCamera: bukaKamera,
   });
+  cari.input.id = nid('cari');
 
-  const curMode = () => (modeChoice ? modeChoice.value : item.berkemasan ? 'kemasan' : 'ukuran');
-
-  function renderInfo() {
-    if (!infoEl || !item) return;
-    infoEl.replaceChildren(h('span', null, priceLabel(item)), h('span', null, 'Stok: ', stokNode(item, getStok(item))));
-  }
-
-  function renderDetail() {
-    modeChoice = null;
-    if (!item) {
-      detail.replaceChildren();
+  function renderResults(q = cari.value) {
+    const ada = !!q.trim();
+    results.hidden = !ada;
+    if (!ada) {
+      results.replaceChildren();
       return;
     }
-    infoEl = h('div', { class: 'info info-row' });
-    const parts = [infoEl];
-    if (item.berkemasan && item.bisaEcer) {
-      // Eceran didahulukan dan langsung tercentang.
-      modeChoice = choice({
-        options: [
-          { value: 'ecer', label: item.bentukEcer },
-          { value: 'kemasan', label: item.kemasan },
-        ],
-        value: 'ecer',
-        onChange: updateUnit,
-      });
-      parts.push(h('div', { class: 'q' }, 'Pembelian dalam . . .'), modeChoice.el);
+    const list = cariBarang(q).slice(0, 30);
+    results.replaceChildren(...(list.length
+      ? list.map((it) => barisBarang(it, { onClick: pick }))
+      : [empty('Barang tidak ditemukan. Coba kata lain, atau tekan tombol kamera.')]));
+  }
+
+  async function bukaKamera() {
+    try {
+      const { bukaScanner } = await import('../scan/kamera.js');
+      bukaScanner({ onPilih: (it, info) => pick(it, info) });
+    } catch (e) {
+      console.error(e);
+      toast(`Kamera tidak bisa dibuka: ${e.message || e}`, 'err', 5000);
     }
-    const onEnter = (e) => {
+  }
+
+  // ---------- Kartu barang terpilih ----------
+  let picked = null;
+  let mode = 'ecer';
+  let qty = null;
+  let priceOpen = false;
+  let priceF = null;
+  const card = h('section', { class: 'card card--active stack', hidden: true, 'aria-label': 'Barang terpilih' });
+  let stokEl = null;
+  let amountEl = null;
+  let perEl = null;
+  let subEl = null;
+  let priceLink = null;
+  let priceBox = null;
+
+  let scanInfo = null; // hasil scan yang dipilih otomatis: { calon, koreksi }
+
+  function pick(it, info = null) {
+    picked = it;
+    scanInfo = info?.otomatis ? info : null;
+    mode = modesOf(it)[0]; // eceran didahulukan (kebiasaan toko)
+    priceOpen = false;
+    cari.clear();
+    renderResults('');
+    cari.input.blur();
+    renderCard();
+    card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function unpick() {
+    picked = null;
+    scanInfo = null;
+    renderCard();
+  }
+
+  const normalPrice = () => (picked ? priceOf(picked, mode) : 0);
+  const curPrice = () => (priceOpen && priceF?.raw ? priceF.value : normalPrice());
+
+  function renderCard() {
+    if (!picked) {
+      card.hidden = true;
+      card.replaceChildren();
+      return;
+    }
+    const it = picked;
+    const modes = modesOf(it);
+    if (!modes.includes(mode)) mode = modes[0];
+    card.hidden = false;
+    stokEl = h('p', { class: 'picked__stok' });
+    const seg = modes.length > 1
+      ? segmented({
+        options: [
+          { value: 'ecer', label: `Eceran (${unitOf(it, 'ecer')})` },
+          { value: 'kemasan', label: kapital(unitOf(it, 'kemasan')) },
+        ],
+        value: mode,
+        label: 'Beli dalam',
+        onChange: (v) => {
+          mode = v;
+          priceOpen = false;
+          qty.setUnit(unitOf(it, mode));
+          renderPrice();
+        },
+      })
+      : null;
+    qty = stepper({ value: 1, unit: unitOf(it, mode), label: 'Jumlah', onChange: renderPrice });
+    qty.input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         add();
       }
+    });
+    amountEl = h('span', { class: 'picked__amount' });
+    perEl = h('span', { class: 'picked__per' });
+    subEl = h('span', { class: 'picked__per' });
+    priceLink = h('button', { type: 'button', class: 'btn-link', onclick: togglePrice });
+    priceBox = h('div');
+    card.replaceChildren(...[
+      h('div', { class: 'picked__head' },
+        h('div', { class: 'grow' }, h('h2', { class: 'picked__name' }, itemName(it)), stokEl),
+        h('button', { type: 'button', class: 'btn-icon btn-icon--plain', 'aria-label': 'Batal pilih barang', onclick: unpick }, icon('x', 22, 2.2))),
+      scanInfo ? catatanScan(scanInfo) : null,
+      seg?.el,
+      h('div', { class: 'picked__qty' },
+        qty.el,
+        h('div', { class: 'picked__price' }, h('span', null, amountEl, perEl), subEl, priceLink)),
+      priceBox,
+      h('button', { type: 'button', class: 'btn btn-primary btn--block', onclick: add }, 'Tambah ke belanja'),
+    ].filter(Boolean));
+    renderStok();
+    renderPrice();
+  }
+
+  // Barang dipilih otomatis dari foto: tunjukkan calon lain agar salah kenal bisa diperbaiki sekali ketuk.
+  function catatanScan(info) {
+    const alts = (info.calon || []).filter((x) => !x.dihapus).slice(0, 2);
+    const ganti = (benar) => {
+      info.koreksi?.(benar); // foto tadi disimpan sebagai contoh barang yang benar
+      pick(benar);
     };
-    qty = textField({ label: item.berkemasan ? 'Jumlah pembelian' : 'Jumlah', mode: 'decimal', enterkeyhint: 'done' });
-    qty.input.addEventListener('input', updatePreview);
-    qty.input.addEventListener('keydown', onEnter);
-    unitEl = h('em', { class: 'unit' });
-    // Harga terisi otomatis dari data barang, tetapi boleh diubah untuk transaksi ini saja.
-    priceF = textField({ label: 'Harga', mode: 'money', enterkeyhint: 'done' });
-    priceF.input.addEventListener('input', updatePreview);
-    priceF.input.addEventListener('keydown', onEnter);
-    priceF.input.addEventListener('focus', () => setTimeout(() => priceF.input.select(), 0));
-    priceUnitEl = h('em', { class: 'unit' });
-    preview = h('div', { class: 'preview' });
-    // Kotak harga baru muncul setelah tombol "Ubah harga" ditekan.
-    priceRow = h('div', { class: 'qty-row price-row', hidden: true }, priceF.el, priceUnitEl);
-    priceBtn = h('button', { type: 'button', class: 'btn btn-ghost btn-sm price-btn', onclick: togglePrice });
-    parts.push(
-      h('div', { class: 'qty-row' }, qty.el, unitEl),
-      priceRow,
-      h('div', { class: 'preview-row' }, preview, priceBtn),
-    );
-    detail.replaceChildren(...parts);
-    renderInfo();
-    updateUnit();
-    setPriceOpen(false);
-    qty.focus();
+    return h('div', { class: 'note note--ok' }, icon('camera', 20),
+      h('span', null, 'Dikenali dari foto. ',
+        alts.length
+          ? ['Bukan ini? ', ...alts.flatMap((a, i) => [i ? ' · ' : '', h('button', { type: 'button', class: 'btn-link', onclick: () => ganti(a) }, itemName(a))])]
+          : 'Periksa namanya; bila salah, tekan × lalu cari manual.'));
   }
 
-  function setPriceOpen(open) {
-    priceRow.hidden = !open;
-    priceBtn.replaceChildren(icon(open ? 'x' : 'edit', 16), open ? 'Batal ubah harga' : 'Ubah harga');
-    if (!open && item) {
-      priceF.value = priceOf(item, curMode()); // kembali ke harga normal
-      priceF.setError(null);
+  function renderStok() {
+    if (!stokEl || !picked) return;
+    const s = getStok(picked);
+    stokEl.textContent = `Stok: ${stokText(picked, s)}`;
+    stokEl.classList.toggle('t-bon', s <= 2);
+  }
+
+  function renderPrice() {
+    if (!picked) return;
+    const unit = unitOf(picked, mode);
+    const normal = normalPrice();
+    if (priceOpen && !priceF) {
+      priceF = field({
+        label: `Harga khusus per ${unit}`,
+        mode: 'money',
+        value: normal,
+        className: 'field--bon',
+        hint: `Harga normal ${rp(normal)} tetap tercatat di Sheets.`,
+      });
+      priceF.input.addEventListener('input', renderPrice);
+      priceF.input.addEventListener('focus', () => setTimeout(() => priceF.input.select(), 0));
+      priceBox.replaceChildren(priceF.el);
+    } else if (!priceOpen && priceF) {
+      priceF = null;
+      priceBox.replaceChildren();
     }
-    updatePreview();
-  }
-  function togglePrice() {
-    const open = priceRow.hidden;
-    setPriceOpen(open);
-    if (open) priceF.focus();
-    else qty.focus();
-  }
-
-  function updateUnit() {
-    if (!item) return;
-    const m = curMode();
-    unitEl.textContent = unitOf(item, m);
-    priceUnitEl.textContent = `per ${unitOf(item, m)}`;
-    priceF.value = priceOf(item, m); // ganti pilihan → kembali ke harga normal
-    priceF.setError(null);
-    updatePreview();
-  }
-
-  const curPrice = () => (priceF && priceF.raw ? priceF.value : NaN);
-
-  function updatePreview() {
-    if (!item) return;
-    const m = curMode();
-    const normal = priceOf(item, m);
-    const price = curPrice();
+    const p = curPrice();
+    amountEl.textContent = rp(p > 0 ? p : normal);
+    perEl.textContent = `/${unit}`;
     const q = qty.value;
-    const changed = price > 0 && price !== normal;
-    preview.replaceChildren(
-      q > 0 && price > 0
-        ? `${fmtNum(q)} ${unitOf(item, m)} × ${rp(price)} = ${rp(Math.round(q * price))}`
-        : `Harga ${rp(price > 0 ? price : normal)} per ${unitOf(item, m)}`,
-      changed ? h('span', { class: 'price-changed' }, ` · harga diubah dari ${rp(normal)}`) : '',
-    );
+    subEl.textContent = q > 0 && q !== 1 && p > 0 ? `${fmtNum(q)} ${unit} = ${rp(Math.round(q * p))}` : '';
+    subEl.hidden = !subEl.textContent;
+    priceLink.textContent = priceOpen ? 'Pakai harga normal' : 'Ubah harga';
+    priceBox.hidden = !priceOpen;
+  }
+
+  function togglePrice() {
+    priceOpen = !priceOpen;
+    renderPrice();
+    if (priceOpen) priceF?.focus();
   }
 
   async function add() {
-    if (!item) {
-      picker.nama.setError('Pilih barang dulu');
-      picker.nama.focus();
-      return;
-    }
+    if (!picked) return;
+    const it = picked;
     const q = qty.value;
     if (!(q > 0)) {
-      qty.setError(qty.raw ? 'Isi angka yang benar' : 'Isi jumlah pembelian');
+      toast('Isi jumlah yang dibeli dulu', 'err');
       qty.focus();
       return;
     }
     const price = curPrice();
     if (!(price > 0)) {
-      setPriceOpen(true);
-      priceF.setError(priceF.raw ? 'Harga harus lebih dari 0' : 'Isi harga');
+      if (!priceOpen) togglePrice();
+      priceF.setError('Isi harga lebih dari Rp0');
       priceF.focus();
       return;
     }
-    const it = item;
-    const m = curMode();
-    const priceNormal = priceOf(it, m);
+    const m = mode;
     const unit = unitOf(it, m);
     const isi = m === 'ecer' ? Number(it.isiEcer) || 1 : 1;
     const inCart = cart.lines.filter((l) => l.itemId === it.id).reduce((a, l) => a + baseQty(l.mode, l.qty, l.isi), 0);
     const sisa = round(getStok(it) - inCart, 6);
     if (sisa + 1e-9 < baseQty(m, q, isi)) {
-      const ok = await confirmDialog(
-        h('span', null, 'Stok tidak cukup. Sisa stok: ', stokNode(it, sisa), '. Tetap tambahkan ke daftar belanja?'),
-        { title: 'Stok kurang', okText: 'Tetap tambah' },
+      const ok = await confirmSheet(
+        h('p', { class: 'sheet__msg' }, 'Sisa stok ', h('b', null, stokText(it, sisa)), '. Tetap tambahkan ke daftar belanja?'),
+        { title: 'Stok tidak cukup', okText: 'Tetap tambah' },
       );
       if (!ok) return;
     }
@@ -189,102 +251,87 @@ export function KasirScreen() {
       cart.lines.push({
         key, itemId: it.id, tipe: it.tipe, nama: it.nama, variant: variantLabel(it), label: itemName(it),
         berkemasan: it.berkemasan, kemasan: it.kemasan, ukuran: it.ukuran,
-        mode: m, unit, price, priceNormal, isi, qty: q, subtotal: Math.round(q * price),
+        mode: m, unit, price, priceNormal: priceOf(it, m), isi, qty: q, subtotal: Math.round(q * price),
       });
     }
     saveCart();
     renderCart();
-    toast(`${itemName(it)} ditambahkan`, 'ok', 1500);
-    // Tipe ikut dikosongkan agar barang berikutnya bisa langsung dicari dari semua tipe.
-    picker.reset({ focus: window.matchMedia('(pointer: fine)').matches });
+    toast(`${itemName(it)} masuk daftar belanja`, 'ok', 1500);
+    unpick();
+    if (window.matchMedia('(pointer: fine)').matches) cari.focus();
   }
 
-  // ---- Daftar belanja ----
-  const list = h('ul', { class: 'cart-list' });
-  const countEl = h('span', { class: 'muted small' });
-  const clearBtn = h('button', { type: 'button', class: 'link-danger', onclick: clearCart }, 'Kosongkan');
-  const totalEls = [h('span', { class: 'amt' }), h('span', { class: 'amt' })];
-  const doneBtns = [0, 1].map(() => h('button', { type: 'button', class: 'btn btn-save', onclick: finish }, 'Selesai'));
-  const cartTotal = () => cart.lines.reduce((a, l) => a + l.subtotal, 0);
-  // Pilihan pembayaran di samping tombol Selesai (desktop) dan di bilah bawah (HP); keduanya selalu sama.
-  const PAY = [{ value: 'pas', label: 'Uang pas' }, { value: 'bon', label: 'Bon' }];
-  const payChoices = [0, 1].map(() => choice({ options: PAY, value: 'pas', className: 'pay-choice', onChange: (v) => setPayMode(v) }));
-  const payMode = () => payChoices[0].value;
-  function setPayMode(v) {
-    payChoices.forEach((c) => { if (c.value !== v) c.value = v; });
-  }
+  // ---------- Daftar belanja ----------
+  const cartTitle = h('h2', { class: 'section-head__title' });
+  const clearBtn = h('button', { type: 'button', class: 'btn-link btn-link--danger', onclick: clearCart }, 'Kosongkan');
+  const cartList = h('div', { class: 'card card--flush list' });
 
   function renderCart() {
-    list.replaceChildren(
-      ...(cart.lines.length
-        ? cart.lines.map((l, i) =>
-            h('li', {
-              class: 'cart-line', tabindex: '0', role: 'button', 'aria-label': `Ubah ${lineName(l)}`,
-              onclick: () => editLine(i),
-              onkeydown: (e) => { if (e.key === 'Enter') editLine(i); },
-            },
-            h('span', { class: 'nm' }, lineName(l)),
-            h('span', { class: 'dt' }, `${fmtNum(l.qty)} ${l.unit} × ${rp(l.price)}`,
-              l.priceNormal != null && l.price !== l.priceNormal ? h('span', { class: 'price-changed' }, ' · harga diubah') : ''),
-            h('span', { class: 'sub' }, rp(l.subtotal)),
-            h('button', {
-              type: 'button', class: 'rm', 'aria-label': `Hapus ${lineName(l)}`,
-              onclick: (e) => { e.stopPropagation(); removeLine(i); },
-            }, icon('x', 18))))
-        : [h('li', { class: 'cart-empty' }, 'Belum ada barang. Pilih barang lalu tekan Tambah.')]),
-    );
-    const total = cartTotal();
-    totalEls.forEach((e) => { e.textContent = rp(total); });
-    doneBtns.forEach((b) => { b.disabled = !cart.lines.length; });
-    countEl.textContent = cart.lines.length ? `${cart.lines.length} barang` : '';
-    clearBtn.hidden = !cart.lines.length;
+    const n = cart.lines.length;
+    cartTitle.textContent = `Daftar belanja (${n})`;
+    clearBtn.hidden = !n;
+    cartList.replaceChildren(...(n
+      ? cart.lines.map((l, i) => {
+        const nama = lineName(l);
+        const khusus = l.priceNormal != null && l.price !== l.priceNormal;
+        const edit = () => editLine(i);
+        return h('div', { class: 'list-row' },
+          h('div', {
+            class: 'list-row__main', role: 'button', tabindex: '0', 'aria-label': `Ubah ${nama}`,
+            onclick: edit, onkeydown: (e) => { if (e.key === 'Enter') edit(); },
+          },
+          h('span', { class: 'list-row__name' }, nama),
+          h('span', { class: 'list-row__detail' }, `${fmtNum(l.qty)} ${l.unit} × ${rp(l.price)}`,
+            khusus ? h('span', { class: 't-bon t-bold' }, ' · harga khusus') : null)),
+          h('span', { class: 'list-row__value' }, rp(l.subtotal)),
+          h('button', { type: 'button', class: 'btn-icon btn-icon--plain', 'aria-label': `Hapus ${nama}`, onclick: () => removeLine(i) }, icon('x', 22, 2.2)));
+      })
+      : [empty('Belum ada barang. Cari barang lalu tekan "Tambah ke belanja".')]));
+    renderBar();
   }
 
-  function saveCart() {
-    setMeta('cart', cart).catch((e) => console.error(e));
-  }
   function removeLine(i) {
     cart.lines.splice(i, 1);
     saveCart();
     renderCart();
   }
+
   async function clearCart() {
-    const ok = await confirmDialog('Kosongkan semua barang di daftar belanja?', { title: 'Kosongkan daftar', okText: 'Kosongkan', okClass: 'btn-cancel' });
+    const ok = await confirmSheet('Semua barang di daftar belanja akan dihapus.', { title: 'Kosongkan daftar belanja?', okText: 'Kosongkan', okClass: 'btn-danger' });
     if (!ok) return;
     cart = { lines: [] };
     saveCart();
     renderCart();
   }
+
   function editLine(i) {
     const l = cart.lines[i];
     if (!l) return;
-    const f = textField({ label: `Jumlah (${l.unit})`, mode: 'decimal', value: l.qty, enterkeyhint: 'done' });
-    const pf = textField({ label: `Harga per ${l.unit}`, mode: 'money', value: l.price, enterkeyhint: 'done' });
+    const st = stepper({ value: l.qty, unit: l.unit, wide: true, label: `Jumlah (${l.unit})` });
     const normal = l.priceNormal ?? l.price;
-    modal({
+    const pf = field({ label: `Harga per ${l.unit}`, mode: 'money', value: l.price, hint: `Harga normal ${rp(normal)}` });
+    sheet({
       title: lineName(l),
-      body: h('div', { class: 'form' }, f.el, pf.el, h('p', { class: 'muted small' }, `Harga normal ${rp(normal)} per ${l.unit}`)),
+      body: h('div', { class: 'stack' }, h('div', { class: 'field' }, h('span', { class: 'field__label' }, 'Jumlah'), st.el), pf.el),
       actions: [
-        { label: 'Hapus', class: 'btn-cancel', onClick: () => removeLine(i) },
+        { label: 'Hapus', class: 'btn-danger', onClick: () => removeLine(i) },
         {
           label: 'Simpan',
-          class: 'btn-save',
+          class: 'btn-primary',
           onClick: () => {
-            const q = f.value;
+            const q = st.value;
             const p = pf.value;
-            let bad = false;
             if (!(q > 0)) {
-              f.setError('Isi angka yang benar');
-              bad = true;
+              toast('Isi jumlah lebih dari 0', 'err');
+              return false;
             }
             if (!(p > 0)) {
-              pf.setError('Harga harus lebih dari 0');
-              bad = true;
+              pf.setError('Isi harga lebih dari Rp0');
+              return false;
             }
-            if (bad) return false;
             l.qty = q;
             l.price = p;
-            l.subtotal = Math.round(q * l.price);
+            l.subtotal = Math.round(q * p);
             saveCart();
             renderCart();
             return true;
@@ -294,167 +341,190 @@ export function KasirScreen() {
     });
   }
 
-  // ---- Pembayaran: Uang pas (langsung selesai) atau Bon ----
-  async function finish() {
-    if (!cart.lines.length) return;
-    if (payMode() === 'bon') {
-      finishBon();
-      return;
-    }
-    doneBtns.forEach((b) => { b.disabled = true; });
-    try {
-      const trx = await saveTransaksi(cart.lines, null, null);
-      afterSave();
-      toast(h('span', { class: 'toast-row' },
-        h('span', null, `Transaksi ${trx.noTrx} selesai · ${rp(trx.total)}`),
-        h('button', { type: 'button', class: 'toast-btn', onclick: (e) => cetak(trx, e.currentTarget) }, icon('printer', 16), 'Cetak struk')),
-      'ok', 6000);
-    } catch (e) {
-      console.error(e);
-      toast(`Gagal menyimpan transaksi: ${e.message || e}`, 'err', 5000);
-    } finally {
-      renderCart();
-    }
+  // ---------- Bilah bawah: cara bayar, total, Selesai ----------
+  let payMode = 'pas';
+  let cash = '';
+  let busy = false;
+  const pay = choiceGrid({
+    options: [
+      { value: 'pas', label: 'Uang pas' },
+      { value: 'lebih', label: 'Uang lebih' },
+      { value: 'bon', label: 'Bon', tone: 'bon' },
+    ],
+    value: 'pas',
+    label: 'Cara bayar',
+    onChange: (v) => {
+      payMode = v;
+      renderMode();
+    },
+  });
+
+  // Uang lebih: keypad di dalam aplikasi (keyboard HP tidak muncul).
+  const cashVal = h('span', { class: 'cash__value' });
+  const cashRow = h('div', { class: 'cash' },
+    h('div', { class: 'cash__box', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'cash__label' }, 'Uang diterima'), cashVal),
+    h('button', { type: 'button', class: 'cash__del', 'aria-label': 'Hapus satu angka', onclick: () => tekan('⌫') }, icon('backspace', 26)));
+  const kembaliSlot = h('div');
+  const pad = keypad({ keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '00', '000'], onKey: tekan });
+  const lebihArea = h('div', { class: 'stack stack--sm' }, cashRow, kembaliSlot, pad);
+  function tekan(k) {
+    if (k === '⌫') cash = cash.slice(0, -1);
+    else cash = (cash + k).replace(/^0+/, '').slice(0, 12);
+    renderBar();
   }
 
-  function afterSave() {
-    cart = { lines: [] };
-    saveCart();
-    renderCart();
-    scheduleSync(800);
-    setPayMode('pas'); // transaksi berikutnya kembali ke Uang pas
+  // Bon: nama pelanggan (dengan saran nama lama) + dibayar sekarang.
+  const listId = nid('pelanggan');
+  const namaF = field({ label: 'Nama pelanggan', placeholder: 'Ketik nama', list: listId, autocomplete: 'off' });
+  const dibayarF = field({ label: 'Dibayar sekarang', mode: 'money', placeholder: 'Rp0' });
+  const saran = h('datalist', { id: listId });
+  dibayarF.input.addEventListener('input', () => renderBar());
+  const bonArea = h('div', { class: 'grid-2' }, namaF.el, dibayarF.el, saran);
+
+  const modeArea = h('div');
+  const countEl = h('span', { class: 'pay__total-count' });
+  const totalEl = h('span', { class: 'pay__total-amount' });
+  const doneBtn = h('button', { type: 'button', class: 'btn btn-primary btn--lg btn--block', onclick: finish });
+  const bar = h('div', { class: 'bottombar' },
+    pay.el,
+    modeArea,
+    h('div', { class: 'pay__total' }, h('span', null, h('span', { class: 'pay__total-label' }, 'Total'), ' ', countEl), totalEl),
+    doneBtn);
+
+  function renderMode() {
+    if (payMode === 'lebih') modeArea.replaceChildren(lebihArea);
+    else if (payMode === 'bon') {
+      saran.replaceChildren(...pelangganLama().map((p) => h('option', { value: p.nama })));
+      modeArea.replaceChildren(bonArea);
+    } else modeArea.replaceChildren();
+    modeArea.hidden = payMode === 'pas';
+    renderBar();
   }
 
-  function finishBon() {
+  function renderBar() {
     const total = cartTotal();
-    const bayar = textField({ label: 'Uang dibayar sekarang (kosongkan bila belum bayar)', mode: 'money' });
-    const kembali = h('div', { class: 'kembali neg' }, `Sisa bon ${rp(total)}`);
+    const n = cart.lines.length;
+    countEl.textContent = `· ${n} barang`;
+    totalEl.textContent = rp(total);
+    let label = 'Selesai · uang pas';
+    let cls = 'btn-primary';
+    let ok = n > 0;
+    if (payMode === 'lebih') {
+      const c = Number(cash || 0);
+      cashVal.textContent = rp(c);
+      if (c < total || !n) {
+        kembaliSlot.replaceChildren(summary({ label: 'Uang kurang', value: rp(total - c), bon: true }));
+        label = 'Uang masih kurang';
+        ok = false;
+      } else {
+        kembaliSlot.replaceChildren(summary({ label: 'Kembalian', value: rp(c - total) }));
+        label = c === total ? 'Selesai · uang pas' : `Selesai · kembali ${rp(c - total)}`;
+      }
+    } else if (payMode === 'bon') {
+      label = 'Simpan sebagai bon';
+      cls = 'btn-bon';
+    }
+    doneBtn.className = `btn ${cls} btn--lg btn--block`;
+    doneBtn.textContent = label;
+    doneBtn.disabled = !ok || busy;
+  }
 
-    const pelanggan = new Map();
-    for (const b of bonList()) if (b.nama && !pelanggan.has(norm(b.nama))) pelanggan.set(norm(b.nama), b);
-    const telp = textField({ label: 'No. telp (opsional)', type: 'tel' });
-    telp.input.setAttribute('inputmode', 'tel');
-    const nama = combobox({
-      label: 'Atas nama',
-      required: true,
-      allowNew: true,
-      getOptions: () => [...pelanggan.values()].map((b) => ({ value: b.nama, label: b.nama, sub: b.telp || '' })),
-      placeholderEmpty: 'Ketik nama pembeli',
-      onChange: (v) => {
-        const p = v ? pelanggan.get(norm(v)) : null;
-        if (p?.telp && !telp.raw) telp.value = p.telp;
-      },
-    });
-    const bonBox = h('div', { class: 'bon-box' }, nama.el, telp.el);
-
-    const upd = () => {
-      const b = bayar.raw ? bayar.value : 0;
-      if (!(b >= 0)) {
-        kembali.textContent = '';
+  async function finish() {
+    if (!cart.lines.length || busy) return;
+    const total = cartTotal();
+    let bayar = null;
+    let bon = null;
+    if (payMode === 'lebih') {
+      bayar = Number(cash || 0);
+      if (bayar < total) return;
+    } else if (payMode === 'bon') {
+      const nama = namaF.raw.replace(/\s+/g, ' ');
+      const dib = dibayarF.raw ? dibayarF.value : 0;
+      let bad = false;
+      if (!nama) {
+        namaF.setError('Isi nama pelanggan');
+        bad = true;
+      }
+      if (!(dib >= 0)) {
+        dibayarF.setError('Isi angka yang benar');
+        bad = true;
+      } else if (dib >= total) {
+        dibayarF.setError('Uang sudah cukup. Pilih "Uang pas" atau "Uang lebih".');
+        bad = true;
+      }
+      if (bad) {
+        (nama ? dibayarF : namaF).focus();
         return;
       }
-      kembali.textContent = b >= total ? 'Uang sudah cukup — pilih "Uang pas" saja' : `Sisa bon ${rp(total - b)}`;
-    };
-    bayar.input.addEventListener('input', upd);
-    modal({
-      title: 'Catat sebagai bon',
-      body: h('div', { class: 'form' },
-        h('div', { class: 'total-box' }, h('span', null, 'TOTAL'), h('span', { class: 'amt' }, rp(total))),
-        bonBox, bayar.el, kembali),
-      actions: [
-        { label: 'Batal', class: 'btn-cancel' },
-        {
-          label: 'Simpan',
-          class: 'btn-save',
-          onClick: async () => {
-            const nm = nama.input.value.trim();
-            const b = bayar.raw ? bayar.value : 0;
-            let bad = false;
-            if (!nm) {
-              nama.setError('Isi nama untuk catatan bon');
-              bad = true;
-            }
-            if (!(b >= 0)) {
-              bayar.setError('Isi angka yang benar');
-              bad = true;
-            } else if (b >= total) {
-              bayar.setError('Uang sudah cukup. Batalkan lalu pilih "Uang pas".');
-              bad = true;
-            }
-            if (bad) {
-              (nm ? bayar : nama).focus();
-              return false;
-            }
-            try {
-              const trx = await saveTransaksi(cart.lines, b, { nama: nm, telp: telp.raw });
-              afterSave();
-              showResult(trx);
-              return true;
-            } catch (e) {
-              console.error(e);
-              toast(`Gagal menyimpan transaksi: ${e.message || e}`, 'err', 5000);
-              return false;
-            }
-          },
-        },
-      ],
-    });
+      const lama = pelangganLama().find((p) => norm(p.nama) === norm(nama));
+      bayar = dib;
+      bon = { nama: lama ? lama.nama : nama, telp: lama?.telp || '' };
+    }
+    busy = true;
+    renderBar();
+    try {
+      const trx = await saveTransaksi(cart.lines, bayar, bon);
+      cart = { lines: [] };
+      await setMeta('cart', cart);
+      scheduleSync(800);
+      location.hash = `#/selesai/${encodeURIComponent(trx.id)}`;
+    } catch (e) {
+      console.error(e);
+      toast(`Transaksi belum tersimpan: ${e.message || e}. Coba tekan lagi.`, 'err', 6000);
+    } finally {
+      busy = false;
+      renderBar();
+    }
   }
 
-  // Ringkasan setelah transaksi tersimpan + tombol cetak/bagikan struk.
-  function showResult(trx) {
-    const big = trx.bon
-      ? h('div', { class: 'result-big bon' }, h('span', null, 'Sisa bon'), h('b', null, rp(trx.bon.sisa)))
-      : h('div', { class: 'result-big' }, h('span', null, 'Kembalian'), h('b', null, rp(trx.kembalian)));
-    modal({
-      title: 'Transaksi tersimpan',
-      body: h('div', { class: 'form result' },
-        h('div', { class: 'muted small' }, `No. ${trx.noTrx}`),
-        h('div', { class: 'info-row' },
-          h('span', null, 'Total ', h('b', null, rp(trx.total))),
-          h('span', null, trx.bon ? 'Dibayar ' : 'Diterima ', h('b', null, rp(trx.bayar)))),
-        big,
-        trx.bon ? h('div', { class: 'muted small' }, `Bon atas nama ${trx.bon.nama}${trx.bon.telp ? ` · ${trx.bon.telp}` : ''}`) : null,
-        strukButtons(trx)),
-      actions: [{ label: 'Selesai', class: 'btn-save' }],
-    });
+  // Keyboard komputer: angka langsung masuk ke "Uang diterima".
+  function onKeydown(e) {
+    if (payMode !== 'lebih' || document.querySelector('.sheet-back, .scanner')) return;
+    if (e.target.closest?.('input, textarea, select')) return;
+    if (/^\d$/.test(e.key)) tekan(e.key);
+    else if (e.key === 'Backspace') tekan('⌫');
+    else if (e.key === 'Enter' && !doneBtn.disabled) finish();
+    else return;
+    e.preventDefault();
   }
+  document.addEventListener('keydown', onKeydown);
 
-  // Kasir tanpa Tipe Barang: langsung cari nama. Reset di kanan tombol Tambah.
-  const left = h('section', { class: 'kasir-form form' },
-    picker.nama.el,
-    detail,
-    h('div', { class: 'add-row' },
-      h('button', { type: 'button', class: 'btn btn-save', onclick: add }, 'Tambah'),
-      picker.resetButton()));
-  const pChip = printerChip();
-  const right = h('section', { class: 'cart-panel' },
-    h('div', { class: 'printer-row' }, pChip.el),
-    h('div', { class: 'cart' },
-      h('div', { class: 'cart-head' }, h('b', null, 'Daftar Belanja'), countEl, clearBtn),
-      list,
-      h('div', { class: 'total-box' }, h('span', null, 'TOTAL'), totalEls[0])),
-    h('div', { class: 'pay-row desk-only' }, payChoices[0].el, doneBtns[0]));
-  const bar = h('div', { class: 'mobile-bar' },
-    h('div', { class: 'pay-row-m' }, payChoices[1].el),
-    h('div', { class: 'bar-main' }, h('div', { class: 'total-box' }, h('span', null, 'TOTAL'), totalEls[1]), doneBtns[1]));
+  // ---------- Susunan layar ----------
+  const el = h('div', { class: 'kasir' },
+    h('div', { class: 'kasir__col' },
+      h('div', { class: 'field' }, h('label', { class: 'field__label', for: cari.input.id }, 'Cari barang'), cari.el),
+      results,
+      card),
+    h('div', { class: 'kasir__col' },
+      h('section', { class: 'stack stack--sm', 'aria-label': 'Daftar belanja' },
+        h('div', { class: 'section-head' }, cartTitle, clearBtn),
+        cartList),
+      bar));
 
   renderCart();
-  document.body.classList.add('has-bar');
+  renderMode();
+  const untrack = trackBar(bar);
   const off = onChange(() => {
-    if (!item) return;
-    item = state.items.get(item.id) || null;
-    if (item) renderInfo();
-    else renderDetail();
+    if (picked) {
+      const fresh = state.items.get(picked.id);
+      if (!fresh || fresh.dihapus) unpick();
+      else {
+        picked = fresh;
+        renderStok();
+      }
+    }
+    if (!results.hidden) renderResults();
   });
 
   return {
     title: 'Kasir',
-    el: h('div', { class: 'kasir' }, left, right, bar),
+    chips: ['printer', 'sync'],
+    el,
+    pick,
     destroy() {
       off();
-      pChip.destroy();
-      document.body.classList.remove('has-bar');
+      untrack();
+      document.removeEventListener('keydown', onKeydown);
     },
   };
 }

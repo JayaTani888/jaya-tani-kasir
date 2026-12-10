@@ -1,52 +1,51 @@
-import { h, icon } from '../ui.js';
-import { onChange, activeItems, bonList } from '../store.js';
-import { onSync, describeStatus, syncNow, isConfigured, syncState } from '../sync.js';
+// Beranda (DESIGN.md bagian 6, mockup Main.dc.html): satu tombol Kasir besar, sisanya baris menu.
+
+import { h, icon, menuRow, badge } from '../ui.js';
+import { onChange, pelangganList } from '../store.js';
 import { appVersion } from '../version.js';
 
-function tile(href, label, ic, cls) {
-  return h('a', { class: `tile ${cls}`, href }, icon(ic, 34), h('span', null, label));
-}
-
 export function HomeScreen() {
-  const st = h('div', { class: 'st' });
-  const syncBtn = h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => syncNow() }, icon('refresh', 18), 'Sinkron sekarang');
-  const connectBtn = h('a', { class: 'btn btn-pick btn-sm', href: '#/pengaturan' }, 'Hubungkan');
-  const count = h('p', { class: 'foot muted small' });
-  const bonBadge = h('span', { class: 'count-badge', title: 'Bon belum lunas' });
+  const bonSlot = h('span', { class: 'list-row__side' });
 
   function update() {
-    const s = describeStatus();
-    st.replaceChildren(h('b', null, h('span', { class: `dot ${s.tone}` }), ' ', s.long), h('span', { class: 'muted small' }, s.detail));
-    syncBtn.hidden = !isConfigured();
-    syncBtn.disabled = syncState.running;
-    connectBtn.hidden = isConfigured();
-    count.textContent = `${activeItems().length} barang terdaftar`;
-    const nBon = bonList().filter((b) => b.sisa > 0).length;
-    bonBadge.textContent = nBon ? String(nBon) : '';
+    const n = pelangganList().length;
+    bonSlot.replaceChildren(n ? badge(`${n} belum lunas`, 'bon') : h('span', { class: 'menu-row__chev' }, icon('chevRight', 22)));
   }
 
-  const versionEl = h('span', { class: 'credit-ver' });
-  appVersion().then((v) => { if (v) versionEl.textContent = `Versi ${v}`; });
+  const versionEl = h('span', { class: 'credit__ver' }, 'Versi …');
+  appVersion().then((v) => { versionEl.textContent = v ? `Versi ${v}` : 'Versi belum diketahui'; });
 
-  const el = h('div', { class: 'page-home' },
-    // Kasir paling besar dan paling atas; menu lain di bawahnya.
-    h('nav', { class: 'tiles-home', 'aria-label': 'Menu utama' },
-      tile('#/kasir', 'Kasir', 'cash', 'tile-kasir tile-main'),
-      h('div', { class: 'tiles-sub' },
-        tile('#/input', 'Input Data Barang Baru', 'plusbox', 'tile-green'),
-        tile('#/update', 'Update Data Barang Tersedia', 'edit', 'tile-yellow'),
-        tile('#/stok', 'Update Stok Barang', 'boxes', 'tile-yellow'))),
-    h('section', { class: 'card sync-card' }, st, syncBtn, connectBtn),
-    h('div', { class: 'links' },
-      h('a', { class: 'link-btn', href: '#/riwayat' }, icon('history'), 'Riwayat Transaksi'),
-      h('a', { class: 'link-btn', href: '#/bon' }, icon('note'), h('span', null, 'Catatan Bon'), bonBadge),
-      h('a', { class: 'link-btn', href: '#/pengaturan' }, icon('settings'), 'Pengaturan')),
-    count,
-    h('div', { class: 'credit' },
-      h('img', { class: 'credit-logo', src: 'icons/logo-sinnu.png', alt: '' }),
-      h('div', { class: 'credit-text' }, h('span', null, 'Dibuat oleh Sinnu Daya Digital'), versionEl)));
+  const el = h('div', { class: 'home' },
+    h('a', { class: 'kasir-cta', href: '#/kasir' },
+      h('span', { class: 'kasir-cta__icon' }, icon('cash', 36)),
+      h('span', { class: 'kasir-cta__text' },
+        h('span', { class: 'kasir-cta__title' }, 'Kasir'),
+        h('span', { class: 'kasir-cta__sub' }, 'Mulai melayani pembeli')),
+      icon('chevRight', 28, 2.5)),
 
-  const offs = [onSync(update), onChange(update)];
+    h('section', { class: 'stack stack--sm', 'aria-labelledby': 'g-barang' },
+      h('h2', { class: 'group-title', id: 'g-barang' }, 'Kelola barang'),
+      h('div', { class: 'card card--flush' },
+        menuRow({ href: '#/barang-baru', iconName: 'plus', label: 'Barang baru' }),
+        menuRow({ href: '#/ubah-barang', iconName: 'edit', label: 'Ubah data barang' }),
+        menuRow({ href: '#/stok', iconName: 'box', label: 'Update stok' }))),
+
+    h('section', { class: 'stack stack--sm', 'aria-labelledby': 'g-catatan' },
+      h('h2', { class: 'group-title', id: 'g-catatan' }, 'Catatan'),
+      h('div', { class: 'card card--flush' },
+        menuRow({ href: '#/riwayat', iconName: 'clock', label: 'Riwayat transaksi' }),
+        menuRow({ href: '#/bon', iconName: 'doc', tone: 'bon', label: 'Catatan bon', right: bonSlot }))),
+
+    h('section', { class: 'stack stack--sm', 'aria-labelledby': 'g-lain' },
+      h('h2', { class: 'group-title', id: 'g-lain' }, 'Lainnya'),
+      h('div', { class: 'card card--flush' },
+        menuRow({ href: '#/pengaturan', iconName: 'sliders', tone: 'muted', label: 'Pengaturan', sub: 'Tampilan, printer, admin (PIN)' }))),
+
+    h('footer', { class: 'home__foot credit' },
+      h('img', { class: 'credit__logo', src: 'icons/sinnu-kredit.svg', alt: 'Dibuat oleh Sinnu Daya Digital', height: 20 }),
+      versionEl));
+
+  const off = onChange(update);
   update();
-  return { title: 'Jaya Tani Kasir', el, destroy: () => offs.forEach((f) => f()) };
+  return { title: 'Beranda', el, destroy: off };
 }

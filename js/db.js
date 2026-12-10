@@ -1,7 +1,12 @@
 // Penyimpanan lokal di perangkat (IndexedDB). Data tetap ada walau internet/listrik mati.
+// Versi 2 (aplikasi 2.0.0): tambah tempat 'fotos' untuk sidik gambar barang (scan kamera).
 
-const DB_NAME = 'jaya-tani-kasir';
-const DB_VERSION = 1;
+// Salinan uji (alamat berisi "-uji/", mis. https://akun.github.io/jaya-tani-kasir-uji/) memakai
+// penyimpanan sendiri. Semua repo GitHub Pages di satu akun berbagi penyimpanan browser, jadi tanpa
+// ini aplikasi uji akan bercampur dengan aplikasi toko di HP yang sama.
+export const MODE_UJI = /-uji\//.test(location.pathname);
+export const DB_NAME = MODE_UJI ? 'jaya-tani-kasir-uji' : 'jaya-tani-kasir';
+const DB_VERSION = 2;
 let dbPromise = null;
 
 export function openDB() {
@@ -17,8 +22,17 @@ export function openDB() {
           t.createIndex('tanggal', 'tanggal');
         }
         if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
+        if (!db.objectStoreNames.contains('fotos')) {
+          const f = db.createObjectStore('fotos', { keyPath: 'id' });
+          f.createIndex('itemId', 'itemId');
+        }
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        // Bila versi baru dibuka di tab lain, tutup koneksi lama agar tidak menghalangi.
+        db.onversionchange = () => db.close();
+        resolve(db);
+      };
       req.onerror = () => reject(req.error);
       req.onblocked = () => reject(new Error('Tutup tab lain aplikasi ini lalu muat ulang.'));
     });
@@ -35,6 +49,11 @@ const wrap = (r) =>
 export async function getAll(store) {
   const db = await openDB();
   return wrap(db.transaction(store).objectStore(store).getAll());
+}
+
+export async function get(store, key) {
+  const db = await openDB();
+  return wrap(db.transaction(store).objectStore(store).get(key));
 }
 
 export async function getAllByIndex(store, index, key) {

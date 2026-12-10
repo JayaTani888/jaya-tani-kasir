@@ -1,0 +1,70 @@
+/* Jaya Tani Kasir: satu-satunya tempat nilai warna, ukuran, jarak, dan sudut.
+   Lihat DESIGN.md bagian 3. Komponen hanya memakai variabel di bawah. */
+:root {
+  /* Warna */
+  --color-action: #1f7a28;
+  --color-action-press: #17611f;
+  --color-action-deep: #0f3d14;
+  --color-success-bg: #e6f2e3;
+  --color-page: #f3f6f1;
+  --color-surface: #ffffff;
+  --color-surface-muted: #eef0ee;
+  --color-text: #111811;
+  --color-text-muted: #3e4741;
+  --color-text-faint: #4f5852;
+  --color-icon-muted: #5d665f;
+  --color-border-input: #7d847f;
+  --color-border: #d6dbd7;
+  --color-divider: #e3e8e3;
+  --color-bon: #9a4a07;
+  --color-bon-text: #8a3f06;
+  --color-bon-text-deep: #5b2a04;
+  --color-bon-bg: #fff1e0;
+  --color-danger: #b3261e;
+  --color-danger-text: #8c1d18;
+  --color-danger-bg: #fbe9e7;
+  --color-on-action: #ffffff;
+  --color-overlay: rgba(15, 20, 17, 0.45);
+  /* Tambahan 2.0.0 (DESIGN.md §3.1): */
+  --color-on-action-soft: rgba(255, 255, 255, 0.16); /* kotak ikon di tombol Kasir beranda */
+  --color-camera: #0b0f0c; /* latar layar kamera scan barang */
+
+  /* Huruf */
+  --font-sans: Roboto, system-ui, "Segoe UI", sans-serif;
+  --font-mono: "Roboto Mono", ui-monospace, monospace;
+  --scale: 1; /* Pengaturan > Ukuran tulisan: 1 | 1.12 | 1.25 */
+  --text-total: calc(32px * var(--scale));
+  --text-hero: calc(28px * var(--scale));
+  --text-xl: calc(24px * var(--scale));
+  --text-lg: calc(22px * var(--scale));
+  --text-md: calc(20px * var(--scale));
+  --text-base: calc(18px * var(--scale));
+  --text-sm: calc(16px * var(--scale));
+  --text-xs: calc(14px * var(--scale));
+
+  /* Jarak */
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-3-5: 14px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Sudut */
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  /* Ukuran sentuh */
+  --tap-min: 48px;
+  --control-h: 56px;
+  --topbar-h: 64px;
+}
+
+:root[data-ukuran="besar"] { --scale: 1.12; }
+:root[data-ukuran="sangat-besar"] { --scale: 1.25; }

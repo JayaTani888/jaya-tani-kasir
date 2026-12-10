@@ -1,0 +1,111 @@
+/* Jaya Tani Kasir — tata letak layar. Hanya menyusun komponen; nilai dari tokens.css. */
+
+main {
+  display: block;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--space-3-5) var(--space-4) calc(var(--bar-h, 0px) + var(--space-6));
+  outline: none;
+}
+.loading { color: var(--color-text-muted); }
+
+/* Susunan umum */
+.stack { display: grid; gap: var(--space-3-5); min-width: 0; }
+.stack--sm { gap: var(--space-2); }
+.stack--xs { gap: var(--space-1); }
+.stack--lg { gap: var(--space-5); }
+.row { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.row--wrap { flex-wrap: wrap; }
+.spread { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2-5); min-width: 0; }
+.spread--base { align-items: baseline; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2-5); }
+.grow { flex: 1; min-width: 0; }
+.narrow { width: 100%; max-width: 720px; margin-left: auto; margin-right: auto; }
+
+/* Teks */
+.t-xs { font-size: var(--text-xs); }
+.t-sm { font-size: var(--text-sm); }
+.t-base { font-size: var(--text-base); }
+.t-md { font-size: var(--text-md); }
+.t-lg { font-size: var(--text-lg); }
+.t-xl { font-size: var(--text-xl); }
+.t-muted { color: var(--color-text-muted); }
+.t-faint { color: var(--color-text-faint); }
+.t-bon { color: var(--color-bon-text); }
+.t-danger { color: var(--color-danger-text); }
+.t-ok { color: var(--color-action-press); }
+.t-bold { font-weight: 700; }
+.t-heavy { font-weight: 800; }
+.t-black { font-weight: 900; }
+.t-center { text-align: center; }
+.t-nowrap { white-space: nowrap; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.section-head__title { font-size: var(--text-md); font-weight: 800; }
+
+/* Beranda */
+.home { display: flex; flex-direction: column; gap: var(--space-3-5); min-height: calc(100vh - var(--topbar-h) - var(--space-6)); }
+.home__foot { margin-top: auto; }
+
+/* Kasir */
+.kasir { display: grid; gap: var(--space-3-5); }
+.kasir__col { display: grid; gap: var(--space-3-5); align-content: start; min-width: 0; }
+.picked__head { display: flex; align-items: flex-start; gap: var(--space-2); }
+.picked__name { font-size: var(--text-lg); font-weight: 800; overflow-wrap: anywhere; }
+.picked__stok { font-size: var(--text-sm); color: var(--color-text-muted); }
+.picked__qty { display: flex; align-items: center; gap: var(--space-2-5); flex-wrap: wrap; }
+.picked__price { flex: 1; display: grid; justify-items: end; min-width: 0; }
+.picked__amount { font-size: var(--text-md); font-weight: 800; white-space: nowrap; }
+.picked__per { font-size: var(--text-sm); font-weight: 500; color: var(--color-text-muted); }
+.pay__total { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.pay__total-label { font-size: var(--text-md); font-weight: 800; }
+.pay__total-count { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-muted); }
+.pay__total-amount { font-size: var(--text-total); font-weight: 900; white-space: nowrap; }
+.cash { display: flex; align-items: center; gap: var(--space-2); }
+.cash__box {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 3px solid var(--color-action);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.cash__label { font-size: var(--text-sm); font-weight: 700; color: var(--color-text-muted); }
+.cash__value { font-size: var(--text-xl); font-weight: 900; white-space: nowrap; }
+.cash__del { flex: none; width: var(--control-h); height: var(--control-h); border: 0; border-radius: var(--radius-md); background: var(--color-surface-muted); display: grid; place-items: center; color: var(--color-text); }
+.results { max-height: min(56vh, 520px); overflow-y: auto; }
+@media (min-width: 880px) {
+  .kasir { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+  .kasir .bottombar { position: sticky; top: calc(var(--topbar-h) + var(--space-3)); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-3-5); }
+}
+
+/* Transaksi tersimpan */
+.done-card { display: grid; justify-items: center; gap: var(--space-2); text-align: center; padding: var(--space-5) var(--space-4); }
+.done-card__icon { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: var(--color-success-bg); color: var(--color-action); }
+.done-card__title { font-size: var(--text-xl); font-weight: 800; }
+.done-card__rows { width: 100%; display: grid; gap: var(--space-1-5); margin-top: var(--space-2); text-align: left; }
+.done-card__row { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-md); }
+.done-card__row b { white-space: nowrap; }
+
+/* Riwayat */
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2-5); }
+
+/* Pengaturan */
+.preview-size { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); padding: var(--space-2-5) var(--space-3); border-radius: var(--radius-sm); background: var(--color-page); }
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1-5) var(--space-4); margin: 0; font-size: var(--text-base); }
+.kv dt { color: var(--color-text-muted); }
+.kv dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+
+/* Katalog komponen (#/gaya) */
+.gaya-swatch { display: flex; align-items: center; gap: var(--space-3); }
+.gaya-swatch__chip { flex: none; width: 40px; height: 40px; border-radius: var(--radius-sm); border: 1px solid var(--color-border); }
+
+/* Layar lebar: isi tidak terlalu lebar untuk formulir */
+@media (min-width: 880px) {
+  .form-wide { max-width: 720px; }
+  .bottombar--center { padding-left: max(var(--space-4), calc((100vw - 720px) / 2)); padding-right: max(var(--space-4), calc((100vw - 720px) / 2)); }
+}

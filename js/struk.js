@@ -95,12 +95,16 @@ export function strukRows(trx, s = strukSettings()) {
 }
 
 /** Teks polos (untuk WhatsApp: dibungkus ``` agar hurufnya sama lebar). */
-export function strukText(trx, s = strukSettings()) {
+export function strukText(trx, s = strukSettings(), { lebarAsli = false } = {}) {
   const w = Number(s.lebar) || 32;
-  return strukRows(trx, { ...s, lebar: Math.min(w, 32) })
-    .map((r) => (r.align === 'center' ? ' '.repeat(Math.max(0, Math.floor((Math.min(w, 32) - r.t.length) / 2))) + r.t : r.t))
+  const lebar = lebarAsli ? w : Math.min(w, 32);
+  return strukRows(trx, { ...s, lebar })
+    .map((r) => (r.align === 'center' ? ' '.repeat(Math.max(0, Math.floor((lebar - r.t.length) / 2))) + r.t : r.t))
     .join('\n');
 }
+
+/** "58 mm" atau "80 mm" sesuai lebar struk di Pengaturan admin. */
+export const kertasLabel = (s = strukSettings()) => ((Number(s.lebar) || 32) > 32 ? '80 mm' : '58 mm');
 
 /** Perintah ESC/POS (dipahami hampir semua printer thermal 58/80 mm). */
 export function strukEscPos(trx, s = strukSettings()) {

@@ -71,9 +71,11 @@ export async function syncNow() {
         action: 'sync',
         key: state.meta.apiKey,
         deviceId: state.meta.deviceId,
+        fotoSince: state.meta.fotoSince || 0,
         ops: batch.map((o) => ({ opId: o.opId, type: o.type, data: o.data })),
       });
-      await applySync(res.applied || [], res.items || [], res.bons, res.pins);
+      await applySync(res);
+      if (res.fotoLagi) continue; // foto barang dikirim bertahap
       if (!batch.length || !(res.applied || []).length || !state.outbox.length) break;
     }
     await setMeta('lastSyncAt', Date.now());
@@ -94,6 +96,18 @@ export async function syncNow() {
   }
   return ok;
 }
+
+/**
+ * AI online pengenal barang (lewat Apps Script → Gemini). image: JPEG base64 tanpa awalan.
+ * Hasil: { ids: [id barang, urut paling mungkin], terbaca: teks yang terbaca di kemasan }.
+ */
+export async function kenaliOnline(image) {
+  if (!isConfigured()) throw new ApiError('Belum terhubung ke Google Sheets');
+  if (!navigator.onLine) throw new NetError('Tidak ada internet');
+  const res = await callApi({ action: 'kenali', key: state.meta.apiKey, image }, { timeout: 30000 });
+  return { ids: Array.isArray(res.ids) ? res.ids.map(String) : [], terbaca: String(res.terbaca || '') };
+}
+export const aiOnlineAktif = () => !!(isConfigured() && state.meta.ai?.aktif && state.meta.aiPakai !== false);
 
 let debounce = null;
 export function scheduleSync(delay = 1500) {
@@ -131,17 +145,17 @@ export function describeStatus() {
       detail: `${pending ? `${pending} perubahan tersimpan di perangkat ini. ` : 'Data tetap tersimpan di perangkat ini. '}Atur koneksi di Pengaturan.`,
     };
   }
-  if (syncState.running) return { tone: 'busy', short: 'Menyinkron…', long: 'Sedang menyinkron…', detail: pending ? `${pending} perubahan sedang dikirim.` : '' };
+  if (syncState.running) return { tone: 'busy', short: 'Mengirim…', long: 'Sedang mengirim ke Google Sheets…', detail: pending ? `${pending} perubahan sedang dikirim.` : '' };
   if (syncState.status === 'offline') {
     return {
       tone: 'warn',
-      short: pending ? `Offline · ${pending}` : 'Offline',
+      short: pending ? `Offline · ${pending} menunggu` : 'Offline',
       long: 'Tidak ada koneksi',
       detail: `${pending ? `${pending} perubahan menunggu dikirim. ` : ''}${lastTxt}`,
     };
   }
   if (syncState.status === 'error') {
-    return { tone: 'err', short: 'Gagal sinkron', long: 'Sinkron gagal', detail: `${syncState.message}${pending ? ` · ${pending} perubahan menunggu.` : ''}` };
+    return { tone: 'err', short: 'Gagal kirim', long: 'Gagal mengirim ke Google Sheets', detail: `${syncState.message}${pending ? ` · ${pending} perubahan menunggu.` : ''}` };
   }
   if (pending) return { tone: 'warn', short: `${pending} menunggu`, long: `${pending} perubahan menunggu dikirim`, detail: lastTxt };
   return { tone: 'ok', short: 'Tersinkron', long: 'Semua data sudah tersinkron', detail: lastTxt };

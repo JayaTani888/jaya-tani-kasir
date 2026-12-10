@@ -9,7 +9,20 @@ export function round(x, d = 6) {
 }
 
 export const fmtNum = (n) => nf3.format(round(n, 3));
-export const rp = (n) => 'Rp ' + nf0.format(Math.round(Number(n) || 0));
+/** Rupiah gaya toko: "Rp187.000" (DESIGN.md bagian 7). */
+export const rp = (n) => {
+  const v = Math.round(Number(n) || 0);
+  return (v < 0 ? '−' : '') + 'Rp' + nf0.format(Math.abs(v));
+};
+
+/** Satuan ditulis seperti diucapkan di toko: "karung", "jerigen", "kg" (singkatan huruf besar tetap). */
+export const satuan = (u) => {
+  const s = String(u ?? '').trim();
+  if (!s) return '';
+  return s.length > 1 && s === s.toUpperCase() ? s : s.toLowerCase();
+};
+/** Huruf pertama besar untuk label tombol: "Karung", "Eceran". */
+export const kapital = (s) => (s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : '');
 
 /**
  * Baca angka ketikan pengguna.
@@ -32,7 +45,7 @@ export function parseMoney(s) {
 
 export function fmtMoneyInput(s) {
   const d = String(s ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-  return d ? nf0.format(Number(d)) : '';
+  return d ? 'Rp' + nf0.format(Number(d)) : '';
 }
 
 export const norm = (s) =>
@@ -71,15 +84,16 @@ export function variantTag(it) {
 }
 
 /** Pemisah antara harga per kemasan dan harga eceran. */
-export const PRICE_SEP = '  |  '; // spasi tak terputus agar jaraknya tetap lebar
+export const PRICE_SEP = ' | ';
 
+/** "Rp720.000 / karung | Rp15.000 / kg" */
 export function priceLabel(it) {
   if (it.berkemasan) {
-    let s = `${rp(it.hargaKemasan)}/${it.kemasan}`;
-    if (it.bisaEcer) s += `${PRICE_SEP}${rp(it.hargaEcer)}/${it.bentukEcer}`;
+    let s = `${rp(it.hargaKemasan)} / ${satuan(it.kemasan)}`;
+    if (it.bisaEcer) s += `${PRICE_SEP}${rp(it.hargaEcer)} / ${satuan(it.bentukEcer)}`;
     return s;
   }
-  return `${rp(it.harga)}/${it.ukuran}`;
+  return `${rp(it.harga)} / ${satuan(it.ukuran)}`;
 }
 
 /** Satuan dasar stok: nama kemasan (barang berkemasan) atau ukuran (tanpa kemasan). */
@@ -100,17 +114,30 @@ export function stokParts(it, base) {
     const totalEcer = round(b * isi, 3);
     const kem = Math.floor(round(totalEcer / isi, 6));
     const sisa = round(totalEcer - kem * isi, 3);
-    if (kem > 0 || sisa === 0) parts.push({ n: kem, unit: it.kemasan || '' });
-    if (sisa > 0) parts.push({ n: sisa, unit: it.bentukEcer || '' });
+    if (kem > 0 || sisa === 0) parts.push({ n: kem, unit: satuan(it.kemasan) });
+    if (sisa > 0) parts.push({ n: sisa, unit: satuan(it.bentukEcer) });
   } else {
-    parts.push({ n: round(b, 3), unit: stockUnit(it) });
+    parts.push({ n: round(b, 3), unit: satuan(stockUnit(it)) });
   }
   return { neg, parts };
 }
 
+/** "6 karung · 14 kg" */
 export function stokText(it, base) {
   const { neg, parts } = stokParts(it, base);
-  return (neg ? '−' : '') + parts.map((p) => `${fmtNum(p.n)} ${p.unit}`.trim()).join(' + ');
+  return (neg ? '−' : '') + parts.map((p) => `${fmtNum(p.n)} ${p.unit}`.trim()).join(' · ');
+}
+
+/** "10 Des 2026, 21.30" */
+export function fmtDateTime(ms) {
+  const d = new Date(ms);
+  const tgl = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  return `${tgl}, ${fmtTime(ms)}`;
+}
+
+/** "8 Des" */
+export function fmtDateShort(ms) {
+  return new Date(ms).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
 }
 
 export function localDate(d = new Date()) {

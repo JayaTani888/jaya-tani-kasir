@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Transaksi tersimpan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#17611f}a:hover{color:#0f3d14}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #f3f6f1; font-family: Roboto, system-ui, 'Segoe UI', sans-serif; color: #111811; display: flex; flex-direction: column; overflow: hidden">
+  <header style="height: 64px; flex: none; background: #ffffff; border-bottom: 1px solid #d6dbd7; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 4px; box-sizing: border-box">
+    <a href="Kasir.dc.html" aria-label="Kembali ke kasir" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#111811" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+    </a>
+    <h1 style="margin: 0; flex: 1; font-size: 22px; font-weight: 800">Kasir</h1>
+  </header>
+
+  <main style="flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+    <section style="background: #ffffff; border: 1px solid #d6dbd7; border-radius: 16px; padding: 20px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+      <span style="width: 64px; height: 64px; border-radius: 50%; background: #e6f2e3; display: flex; align-items: center; justify-content: center">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1f7a28" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+      </span>
+      <h2 style="margin: 0; font-size: 24px; font-weight: 800">Transaksi tersimpan</h2>
+      <p style="margin: 0; font-size: 18px; color: #3e4741">3 barang · 10 Des 2026, 21.30</p>
+      <div style="width: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 8px">
+        <div style="display: flex; justify-content: space-between; font-size: 20px"><span>Total</span><span style="font-weight: 800">Rp187.000</span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 20px"><span>Uang diterima</span><span style="font-weight: 800">Rp200.000</span></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; background: #e6f2e3; border-radius: 12px; padding: 10px 12px; margin-top: 4px"><span style="font-size: 20px; font-weight: 700; color: #17611f">Kembalian</span><span style="font-size: 28px; font-weight: 900">Rp13.000</span></div>
+      </div>
+    </section>
+
+    <section style="background: #ffffff; border: 1px dashed #7d847f; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 16px; font-weight: 700; color: #3e4741; margin-bottom: 4px">Contoh struk 58 mm</span>
+      <pre style="margin: 0; font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 14px; line-height: 1.45; color: #111811; white-space: pre">     TOKO JAYA TANI
+   Pamona Barat, Poso
+--------------------------------
+Pupuk Urea 2 kg        24.000
+AJI BASS 1 Liter       68.000
+Benih jagung 1 kg      95.000
+--------------------------------
+TOTAL                 187.000
+Tunai                 200.000
+Kembali                13.000
+    Terima kasih :)</pre>
+    </section>
+  </main>
+
+  <footer style="flex: none; background: #ffffff; border-top: 1px solid #d6dbd7; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px">
+    <button type="button" style="height: 58px; border: 0; border-radius: 14px; background: #1f7a28; color: #ffffff; font-size: 22px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Cetak struk
+    </button>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <button type="button" style="height: 52px; border: 2px solid #7d847f; border-radius: 12px; background: #ffffff; color: #111811; font-size: 18px; font-weight: 700; cursor: pointer">Kirim ke WA</button>
+      <a href="Kasir.dc.html" style="height: 52px; border: 2px solid #1f7a28; border-radius: 12px; box-sizing: border-box; background: #ffffff; color: #17611f; font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-decoration: none">Transaksi baru</a>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
